@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mdhender/tnyh/internal/model"
-	"github.com/mdhender/tnyh/internal/orders"
+	"github.com/playbymail/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/orders"
 )
 
 type mapFile struct {

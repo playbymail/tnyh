@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mdhender/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/model"
 )
 
 // ParsePlayerFilename extracts player_id from a normalized filename like "p101.txt".

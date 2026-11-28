@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mdhender/tnyh/internal/engine"
-	"github.com/mdhender/tnyh/internal/model"
-	"github.com/mdhender/tnyh/internal/orders"
-	"github.com/mdhender/tnyh/internal/store"
+	"github.com/playbymail/tnyh/internal/engine"
+	"github.com/playbymail/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/orders"
+	"github.com/playbymail/tnyh/internal/store"
 )
 
 func makeTestWorld() *model.State {

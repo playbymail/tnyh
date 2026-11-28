@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mdhender/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/model"
 )
 
 // ValidateState verifies structural, referential, and rulebook invariants for a world snapshot.

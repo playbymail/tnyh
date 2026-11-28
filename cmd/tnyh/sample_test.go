@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mdhender/tnyh/internal/store"
+	"github.com/playbymail/tnyh/internal/store"
 )
 
 func TestSampleScenarioCLIWorkflow(t *testing.T) {

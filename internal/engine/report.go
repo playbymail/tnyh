@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mdhender/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/model"
 )
 
 // ReportBook buffers per-entity report lines and the global engine log for a turn.

@@ -4,7 +4,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/mdhender/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/model"
 )
 
 func TestParsePlayerFilename(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mdhender/tnyh/internal/model"
+	"github.com/playbymail/tnyh/internal/model"
 )
 
 func (r *Runner) startExplore(e *model.Entity) (int, bool) {

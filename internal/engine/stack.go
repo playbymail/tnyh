@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/mdhender/tnyh/internal/model"
+import "github.com/playbymail/tnyh/internal/model"
 
 // TravelDays computes travel duration in days for entity id (and its stack) along exit (§6.1, §9.3).
 func TravelDays(state *model.State, id model.EntityID, exit *model.Exit) int {

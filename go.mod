@@ -1,3 +1,3 @@
-module github.com/mdhender/tnyh
+module github.com/playbymail/tnyh
 
 go 1.27.4

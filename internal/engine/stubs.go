@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/mdhender/tnyh/internal/model"
+import "github.com/playbymail/tnyh/internal/model"
 
 // resolveVerbForOrder handles numeric 23 disambiguation (TAX vs PILLAGE) per §9.5.
 func (r *Runner) resolveVerbForOrder(e *model.Entity, order model.Order) string {

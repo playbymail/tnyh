@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mdhender/tnyh/internal/engine"
-	"github.com/mdhender/tnyh/internal/store"
+	"github.com/playbymail/tnyh/internal/engine"
+	"github.com/playbymail/tnyh/internal/store"
 )
 
 func main() {
