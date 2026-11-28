@@ -396,55 +396,168 @@ Names:
 The original game intentionally hid formulas as "limited information." Every item below must be specified before implementing its corresponding module.
 
 ### G1. Time, Calendar & Scheduling
-- **G1.1 YearTurn**: Is `YearTurn` a 0-day marker, a 1-day holiday (365-day year), or an extra week?
-- **G1.2 Seasonal Effects**: Concrete modifiers for spring rains, hurricane season (Lunes 7–8 ship foundering), fall harvest (Lunes 10–11 militia availability), and winter travel/upkeep.
-- **G1.3 Named Weeks**: Day numbers and mechanical hooks (if any) for the 7 named weeks.
-- **G1.4 Tie-Breaking**: Deterministic ordering for simultaneous `0`-day orders and same-day timed order completions (e.g., by Entity ID, seeded RNG shuffle per tick, or order priority).
+- **G1.1 YearTurn** `[DECIDED -> §9.1]`: 0-day wrap from Lune 13 to Year+1 Lune 1 for MVP.
+- **G1.2 Seasonal Effects** `[DEFERRED]`: Concrete modifiers for spring rains, hurricane season (Lunes 7–8 ship foundering), fall harvest (Lunes 10–11 militia availability), and winter travel/upkeep.
+- **G1.3 Named Weeks** `[DEFERRED]`: Day numbers and mechanical hooks (if any) for the 7 named weeks.
+- **G1.4 Tie-Breaking** `[DECIDED -> §9.1]`: Ascending `EntityID` order + persisted per-turn `rng_seed`.
 
 ### G2. World, Terrain, Species & Entities
-- **G2.1 Terrain Table**: Complete list of Terrain IDs, travel-time modifiers, and combat skill modifiers.
-- **G2.2 Species Table**: Complete list of Species IDs, `FORM` costs, base stats, movement rules, and NPC opinion biases.
-- **G2.3 Ships & Vehicles**: Ship types, purchase/build costs, cargo/passenger capacities, speeds, and storm foundering formula.
-- **G2.4 Things & Hauling**: Commodity catalog, weights/capacities, and whether stacking a Thing under a unit forces the stack to 28-day travel speed.
-- **G2.5 Persistent Events**: Schema and tick hooks for curses and quests.
-- **G2.6 World Map**: Map schema, initial world seed/authoring format, and dynamic province expansion.
+- **G2.1 Terrain Table** `[DECIDED -> §9.2]`: Minimal terrain ID table defined; terrain travel/combat multipliers deferred.
+- **G2.2 Species Table** `[DECIDED -> §9.2]`: Minimal species ID table (`0=Human`, `1=Horse`, `2=Undead`, `3=Demon`).
+- **G2.3 Ships & Vehicles** `[DEFERRED]`: Ship types, purchase/build costs, cargo/passenger capacities, speeds, and storm foundering formula.
+- **G2.4 Things & Hauling** `[DECIDED -> §9.3]`: Per-thing `travel_days` (`28` for trade goods, `0` for portable gear); stack travel time uses max speed across members.
+- **G2.5 Persistent Events** `[DEFERRED]`: Schema and tick hooks for curses and quests.
+- **G2.6 World Map** `[DECIDED -> §9.2]`: JSON `map.json` schema for places, exits, and markets.
 
 ### G3. Command Semantics & Inconsistencies
-- **G3.1 Command ID Collisions & Typos**:
-  - `PILLAGE` and `TAX` both use ID `23` (decide whether they are aliases differentiated by ownership or distinct IDs).
-  - Standardize `GARRISON` on ID `29` (resolve `28` typo in original text).
-- **G3.2 Multi-Direction `MOVE`**: Confirm whether a single `MOVE d1 d2 d3 d4` chains up to 4 sequential moves or should expand into 4 orders at parse time.
-- **G3.3 `FOLLOW` Semantics**: Clarify duration (`28` days vs `1` target order) and exact behavior if target moves, splits, or disappears.
-- **G3.4 Missing Skill Specs**: Define mechanics for `18. Shipbuilding`, `25. Fishing`, and clarify whether `57. Engineering` (from order example) exists.
-- **G3.5 `USE` Dispatch Table**: Define parameters, durations, costs, failure risks, and effects for every usable skill (especially all 10 Magic schools, Stealth theft, Intrigue, Oratory, Medicine, and personal Combat duels/capture).
-- **G3.6 `FORM` & `RECRUIT` Formulas**: Exact `FORM` cost function `f(armor, species)`, initial loyalty/morale of formed units, and `RECRUIT` yield function `f(NumberSought, PayOffered, species, skills, armor, province_population)`.
-- **G3.7 `ARMOR` for Places**: Exact time and silver cost to build/reduce `Place.Walls`.
-- **G3.8 `TELL` & `CANCEL`**: Formalize `CANCEL` syntax (keyword vs numeric ID) and `TELL` event/quest interface.
+- **G3.1 Command ID Collisions & Typos** `[DECIDED -> §9.5]`: `GARRISON = 29`; `PILLAGE`/`TAX` both accepted by name and disambiguated by ownership on numeric `23`.
+- **G3.2 Multi-Direction `MOVE`** `[DECIDED -> §9.3]`: Expanded at parse time into sequential single-direction orders.
+- **G3.3 `FOLLOW` Semantics** `[DEFERRED]`: Clarify duration (`28` days vs `1` target order) and exact behavior if target moves, splits, or disappears.
+- **G3.4 Missing Skill Specs** `[DEFERRED]`: Define mechanics for `18. Shipbuilding`, `25. Fishing`, and clarify whether `57. Engineering` (from order example) exists.
+- **G3.5 `USE` Dispatch Table** `[DEFERRED]`: Define parameters, durations, costs, failure risks, and effects for every usable skill.
+- **G3.6 `FORM` & `RECRUIT` Formulas** `[DEFERRED]`: Exact `FORM` cost function `f(armor, species)`, initial loyalty/morale of formed units, and `RECRUIT` yield function.
+- **G3.7 `ARMOR` for Places** `[DEFERRED]`: Exact time and silver cost to build/reduce `Place.Walls`.
+- **G3.8 `TELL` & `CANCEL`** `[PARTIAL -> §9.5]`: `CANCEL` keyword finalized; `TELL` protocol deferred.
 
 ### G4. Combat, Morale & Prisoners
-- **G4.1 Land & Naval Combat Formula**: Exact resolution math (Archery/Cavalry/Melee weights, Tactics/Leadership, terrain, Walls, Armor mitigation curve, Armor 9 immunity, casualties vs wounds, "significant losses" movement-block threshold).
-- **G4.2 Duels & Assassination**: Mechanics for cutting a target out of a stack and resolving single combat.
-- **G4.3 Morale & Rout**: Numeric morale scale, desertion penalty magnitude, rout threshold, and recovery.
-- **G4.4 Booty Split**: Formula partitioning defeated wealth between victor and local peasants.
-- **G4.5 Prisoners**: Capture probability on `USE`, multi-attack lethality rule, and weekly escape chance.
-- **G4.6 Healing & Drowning**: Natural vs `Medicine` healing rates and `Swimming` / drowning checks.
+- **G4.1 Land & Naval Combat Formula** `[STUBBED -> §9.3]`: Full resolution math deferred; MVP emits `"combat: not implemented"` and blocks hostile entry.
+- **G4.2 Duels & Assassination** `[DEFERRED]`: Mechanics for cutting a target out of a stack and resolving single combat.
+- **G4.3 Morale & Rout** `[PARTIAL -> §9.3]`: MVP uses `0..100` morale (default `75`) with `-20` desertion penalty; rout threshold/recovery deferred.
+- **G4.4 Booty Split** `[DEFERRED]`: Formula partitioning defeated wealth between victor and local peasants.
+- **G4.5 Prisoners** `[DEFERRED]`: Capture probability on `USE`, multi-attack lethality rule, and weekly escape chance.
+- **G4.6 Healing & Drowning** `[DEFERRED]`: Natural vs `Medicine` healing rates and `Swimming` / drowning checks.
 
 ### G5. Loyalty, Persuasion & Terror
-- **G5.1 Loyalty Scale**: Numeric range mapping to the 9 grades (`None`..`Fanatic`) and the exact conversion threshold.
-- **G5.2 `PERSUADE` Formula**: Skill impression weights per NPC/Place, `2x` emphasized skill math, diminishing returns on silver bribes, and multi-unit combination.
-- **G5.3 `TERRORIZE` Formula**: Meaning of `[Mode]`, loyalty change from combat power/skills/severity, max loyalty cap under terror, and population/economy destruction curve.
+- **G5.1 Loyalty Scale** `[DECIDED -> §9.4]`: `0..100` integer scale mapped to 9 grades, conversion at `<= 0`.
+- **G5.2 `PERSUADE` Formula** `[DECIDED -> §9.4]`: Provisional deterministic skill + bribe formula for MVP.
+- **G5.3 `TERRORIZE` Formula** `[DECIDED -> §9.4]`: Provisional combat-power + severity formula, capped at `Very Loyal` (`79`), with population damage and garrison trigger.
 
 ### G6. Economy, Upkeep, Tax & Work
-- **G6.1 `STUDY` Costs & Proration**: Exact cost formula by skill ID/level and weekly probability proration (`STUDY` < 28 days vs > 28 days).
-- **G6.2 Monthly Upkeep & Mercenaries**: Exact maintenance formula (base + armor + skills + magic), mercenary salary & contract length, and exact consequences of insufficient silver.
-- **G6.3 `WORK` Formula**: Silver yield and injury/failure probability by skill, `Options` (`0..10`), unit `Count`, and place wealth/attitude.
-- **G6.4 `PILLAGE` / `TAX` & Governance**: Silver yield vs population/economy damage by `Severity` (`1..10`), and economic recovery formulas for `Administration`, `Farming`, `Forestry`, `Herding`, `Mining`, `Stewardship`, and `Tracking`.
-- **G6.5 Market Clearing**: Exact bazaar matching algorithm for `BUY`/`SELL` bids & offers, price update dynamics, seasonal windows, trade pioneering odds, and `Trading` skill bonus.
+- **G6.1 `STUDY` Costs & Proration** `[DEFERRED]`
+- **G6.2 Monthly Upkeep & Mercenaries** `[DEFERRED]`
+- **G6.3 `WORK` Formula** `[DEFERRED]`
+- **G6.4 `PILLAGE` / `TAX` & Governance** `[DEFERRED]`
+- **G6.5 Market Clearing** `[DEFERRED]`
 
 ### G7. Information, Spotting & Magic
-- **G7.1 Spotting Formula**: Detection vs concealment math (`Stealth`, `Illusions`, `Intrigue` vs `Stealth`, `Tracking`, `Scrying`, `Lore`), color concealment threshold, and accuracy tiers for reported skills, attitudes, and market prices.
-- **G7.2 Magic System**: Spell lists per magic skill level (1–10), power/silver costs, `Magic Resistance` mitigation, spell durations, undead decay/replenishment rates, demon binding/rebellion checks, illusion evaporation/mastery rules, and Gatecraft portal mechanics.
+- **G7.1 Spotting Formula** `[BYPASSED -> §9.5]`: Full stealth/scrying math deferred; MVP reveals all entities in the observer's current Place.
+- **G7.2 Magic System** `[DEFERRED]`
 
 ### G8. Engine Implementation & Scope
-- **G8.1 Module Phasing**: Confirm which MVP modules to implement first (e.g., Phase 1: Entities, Map, Stacks, Control, Turn Loop, Movement, `FORM`/`RECRUIT`/`STUDY`/`PAY`/`DECLARE`/`SWEAR`/`EXPLORE`; Phase 2: Combat, `PILLAGE`/`TAX`, `PERSUADE`/`TERRORIZE`, Upkeep; Phase 3: Trading & `WORK`; Phase 4: Spotting, Prisoners, Magic).
-- **G8.2 Persistence & Determinism**: Storage backend (JSON/SQLite/event-sourced snapshots), RNG seeding for reproducible turn resolution, and CLI/email I/O boundaries.
+- **G8.1 Module Phasing** `[DECIDED -> §9]`: MVP covers map reader, character loader, movement, stacking, loyalty, and full turn loop with `"not implemented"` stubs.
+- **G8.2 Persistence & Determinism** `[DECIDED -> §9.5]`: Immutable per-turn folders with JSON state files (`meta.json`, `map.json`, `entities.json`), `orders/`, and `reports/`.
+
+---
+
+## 9. MVP Decisions (Locked)
+
+These concrete defaults resolve the MVP-blocking gaps above and govern initial engine implementation.
+
+### 9.1 Calendar, Clock & Deterministic Scheduling (G1.1, G1.4)
+
+- **Calendar**: Starts at `Year = 1, Lune = 1`. Each turn processes days `1..28`. After `Lune 13`, the next turn wraps directly to `Year + 1, Lune = 1` (`YearTurn` is a 0-day boundary). Day-of-Year is `(Lune - 1) * 28 + Day` (`1..364`).
+- **RNG**: `meta.json` stores `rng_seed` (`int64`). Each turn derives a deterministic PRNG from `(rng_seed, turn_number)`.
+- **Intra-Turn Execution Order**:
+  - **Day 0 (turn start)**: Run zero-day round-robin phase, then start the next timed order for every idle entity with queued orders.
+  - **Day Loop (`clock` advances to next event day `d <= 28`)**, where event days are timed-order completions and weekly ticks (`7, 14, 21, 28`):
+    1. Complete all timed orders finishing on day `d` in **ascending `EntityID`** order.
+    2. If `d % 7 == 0`, execute weekly hooks (weekly combat/spotting check, prisoner escape stub, weekly armor stub) in ascending `EntityID` order.
+    3. Run zero-day round-robin phase: iterate entities in **ascending `EntityID`** order, executing at most 1 ready `0`-day order per entity per pass, repeating until a full pass executes 0 orders.
+    4. Start the next queued timed order (setting `remaining_days`) for every idle entity whose head order has `duration > 0`.
+  - **End-of-Lune (Day 28)**: Run pipeline phases in fixed order—(1) Economic/Market Clearing (`not implemented`), (2) Upkeep/Salaries (`not implemented`), (3) Magic/Decay/Healing/Lord-Death subordinate release, (4) Automatic End-of-Turn Exploration & Report Generation.
+
+### 9.2 Terrain, Species, Map & Character Loader (G2.1, G2.2, G2.6)
+
+- **Terrain Registry**:
+  - `0`: Unknown, `1`: Ocean, `2`: Steppe, `3`: Forest, `4`: Hills, `5`: Mountains, `6`: Swamp, `7`: Desert, `8`: River, `9`: City, `10`: Castle, `11`: Tower.
+- **Species Registry**:
+  - `0`: Human *(default)*, `1`: Horse, `2`: Undead, `3`: Demon.
+- **Map JSON (`map.json`)**:
+  - Contains `places[]` where each Place has: `id`, `name`, `terrain`, `population`, `walls`, `lord`, `loyalty`, `exits[]` (`direction`, `name`, `terrain`, `dest_id`, `is_sublocation`, `base_days`), and `market[]` (`commodity_id`, `name`, `side` `"produces"|"consumes"`, `price`, `start_day`, `end_day`).
+- **Character Loader**:
+  - Loads existing turn entities from `entities.json`.
+  - Optionally ingests new player character design files from `characters/*.json`, validating §3 creation rules (`sum(skills) == 25`, `len(skills) <= 7`, `1 <= armor <= 9`, `attitude in {1,2,3}`), granting `8000` silver if `max(skills) <= 8` else `4000`, placing at Capital (or specified/random city), and assigning the next `EntityID`.
+  - Note: Starting with `Cavalry >= 1` already implies mounted status (no extra unconsumed Horse `Thing` required).
+
+### 9.3 Movement, Stacking & Combat/Desertion Stubs (G2.4, G3.2, G4.1, G4.3)
+
+- **Multi-Direction Chaining**: `MOVE d1 d2 d3 d4` (and `ATTACK`) expands at parse time into sequential single-direction orders.
+- **Travel Time Calculation**:
+  - Sub-location transitions (`direction == 9` or `exit.is_sublocation == true` or either endpoint terrain in `{City, Castle, Tower}`) always take **7 days**.
+  - Entering `Ocean [1]` requires a `Vehicle` (Ship) or `Swimming >= 1`; otherwise the move fails.
+  - Standard unit travel days follow §6.1 (`Light Cav: 7`, `Med/Heavy Cav: 14`, `Light Inf: 14`, `Med Inf: 21`, `Heavy Inf: 28`).
+  - `Thing` entities carry a `travel_days` field (default `28` for trade goods, `0` for portable artifacts).
+  - Stack travel time = `max(member_travel_days)` across all entities in the stack (unless the stack is aboard a `Vehicle`, which uses the vehicle's speed). If `exit.base_days > 0`, it overrides the base province step.
+- **Stack Topology**:
+  - Modeled as a rooted tree via `stack_parent_id` (`0` = top of stack / unstacked).
+  - `JOIN target`: Same location; requires `target`'s effective attitude toward caller to be `Friendly (1)` or same ultimate lord; prevents cycles; moves caller **and its entire sub-stack** under `target`.
+  - `DROP [unit]`: `DROP 0` detaches caller (with its sub-stack) from `stack_parent_id`. `DROP X` (where `X` is a descendant of caller in the stack) detaches `X` (with `X`'s sub-stack) from `X`'s parent.
+  - `TAKE thing`: 7 days; requires same location, `thing.kind == "thing"`, and `thing.stack_parent_id == 0`; attaches `thing` under caller.
+- **Non-Top Movement (Desertion)**:
+  - If a non-top unit issues `MOVE` or `ATTACK`, only that unit is extracted (`A > B > C` re-parents `C` to `A` so `A > C` remains and `B` moves solo). Remaining stack members take `Morale = max(0, Morale - 20)` (morale range `0..100`, default `75`) and receive a desertion log message.
+- **Combat Stub**:
+  - If `MOVE` enters a place with any `Hostile` stack (either side hostile) or `ATTACK` enters a place with any `Hostile` or `Neutral` stack, log `"combat: not implemented (vs Entity <id>)"` to both sides and **block entry** (caller stays in origin place).
+
+### 9.4 Loyalty, Persuasion & Terror (G5.1, G5.2, G5.3)
+
+- **Numeric Loyalty Scale (`0..100`)**:
+
+| Score | Grade |
+|---:|---|
+| 93–100 | `Fanatic` |
+| 80–92 | `Extreme` |
+| 65–79 | `Very Loyal` |
+| 51–64 | `Loyal` |
+| 38–50 | `Indifferent` *(default NPC start = `45`)* |
+| 25–37 | `Disgruntled` |
+| 13–24 | `Limited` |
+| 1–12 | `Minuscule` |
+| 0 | `None` |
+
+- **Conversion**: When hostile `PERSUADE` or `TERRORIZE` reduces a non-player entity's loyalty to `<= 0`:
+  - Control transfers (along with its subordinate subtree) to the persuading/terrorizing entity if it has `< 5` direct subordinates; otherwise `lord = 0` (free agent).
+  - Post-conversion loyalty resets to `15` (`Limited`) for `PERSUADE` or `10` (`Minuscule`) for `TERRORIZE`.
+- **`PERSUADE target [skill] [bribe]`** (7 days, same location):
+  - Transfer `actual_bribe = min(bribe, caller.silver)` from caller to target.
+  - If `target.is_player`: log persuasion attempt & bribe received to target's report; do not alter loyalty or lord.
+  - Compute `skill_score = 2 * caller.Skills[skill] + caller.Skills[Oratory] + caller.Skills[Courtliness]` (without double-counting if `skill` is `Oratory` or `Courtliness`).
+  - `delta = 2 + skill_score/2 + floor(sqrt(actual_bribe / 10))`.
+  - Multiple entities with the same ultimate lord persuading the same target on the same day combine their `delta` values.
+  - Same ultimate lord -> `loyalty = min(100, loyalty + delta)`; different ultimate lord -> `loyalty -= delta` (check conversion at `<= 0`).
+- **`TERRORIZE [place] [severity] [mode]`** (7 days, same location, `severity` clamped `1..10`, `place=0` defaults to caller's current location):
+  - Any entity in the same place with `Garrison == true` sets its attitude toward caller to `Hostile (3)`.
+  - `combat_power = max(1, caller.count * (caller.Skills[Melee] + caller.Skills[Archery] + caller.Skills[Cavalry]))`.
+  - `delta = severity + min(10, combat_power / 10)`.
+  - Same ultimate lord -> `loyalty = min(79, loyalty + delta)` (capped at `Very Loyal`).
+  - Different ultimate lord -> `loyalty -= delta` (check conversion at `<= 0`).
+  - If target is a `Place` and `severity > 3`: `population = max(0, population - (population * (severity - 3)) / 100)`.
+
+### 9.5 Turn Folder Layout, Parser & Report Visibility (G3.1, G7.1, G8.2)
+
+- **Directory Layout**:
+  ```text
+  <game_dir>/
+    turn-0000/
+      meta.json          # turn, year, lune, rng_seed, next_entity_id, capital_id
+      map.json           # places, exits, markets
+      entities.json      # units, vehicles, things, events (includes pending order queues)
+      characters/        # optional new character JSON files ingested before Day 0
+      orders/            # player order files (*.txt) for this turn
+      reports/           # generated turn reports (<entity_id>.txt)
+    turn-0001/
+      meta.json          # post-turn snapshot ready for next turn
+      map.json
+      entities.json
+      orders/
+      reports/
+  ```
+- **Order Parser**:
+  - Accepts case-insensitive command names or numeric IDs.
+  - `GARRISON` is strictly ID `29`.
+  - `PILLAGE` and `TAX` both map to ID `23`; by name they preserve intent, by numeric `23` the engine treats it as `TAX` if caller's ultimate lord rules the place, else `PILLAGE`.
+  - `CANCEL` as the first order line in an entity block clears its persisted pending queue before enqueueing new orders.
+  - Unimplemented commands (`USE`, `STUDY`, `WORK`, `BUY`, `SELL`, `FOLLOW`, `PAY`, `RECRUIT`, `FORM`, `PILLAGE`, `TAX`, `EXECUTE`, `ARMOR`, `TELL`) parse, validate basic arity, schedule on the clock, and emit `<id>: <COMMAND> not implemented` when resolved.
+- **MVP Visibility (Spotting Bypass)**:
+  - `EXPLORE` and end-of-Lune automatic reports display **all** entities in the observer's current `Place`, including colors (`wearing the colors of <lord_id>` when `lord != 0`) and stack relationships.
+  - Exits are printed on first visit to a Place (tracked via `visited_places` per entity) or on explicit `EXPLORE`.
+
