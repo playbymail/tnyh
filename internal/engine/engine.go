@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 
 	"github.com/playbymail/tnyh/internal/model"
 	"github.com/playbymail/tnyh/internal/orders"
@@ -19,10 +20,11 @@ type TurnResult struct {
 
 // Runner executes a single 28-day Lune turn deterministically in memory.
 type Runner struct {
-	state   *model.State
-	rng     *rand.Rand
-	reports *ReportBook
-	clock   int
+	state        *model.State
+	rng          *rand.Rand
+	reports      *ReportBook
+	clock        int
+	pendingNames map[model.EntityID][]string
 }
 
 // RunTurn ingests new characters and player orders, simulates days 0..28,
@@ -34,10 +36,11 @@ func RunTurn(state *model.State, newChars []orders.CharacterDesign, orderFiles [
 
 	rng := rand.New(rand.NewPCG(uint64(state.Meta.RNGSeed), uint64(state.Meta.Turn+1)))
 	r := &Runner{
-		state:   state,
-		rng:     rng,
-		reports: NewReportBook(),
-		clock:   0,
+		state:        state,
+		rng:          rng,
+		reports:      NewReportBook(),
+		clock:        0,
+		pendingNames: make(map[model.EntityID][]string),
 	}
 
 	r.reports.LogEngine("=== Turn %d (Year %d, Lune %d) START ===", state.Meta.Turn, state.Meta.Year, state.Meta.Lune)
@@ -136,9 +139,25 @@ func (r *Runner) ingestOrders(files []*model.ParsedOrderFile) {
 			ent.PendingOrders = append(ent.PendingOrders, block.Orders...)
 			r.reports.LogEngine("Queued %d order(s) for %s [%d] (from p%d.txt)", len(block.Orders), ent.Name, ent.ID, pf.PlayerID)
 		}
-		if len(pf.Names) > 0 {
-			r.reports.LogEngine("Names block in p%d.txt: FORM/Names not implemented (%d entries ignored)", pf.PlayerID, len(pf.Names))
-			r.reports.LogEntity(pf.PlayerID, "Names block: FORM not implemented (%d name entries ignored)", len(pf.Names))
+		for _, na := range pf.Names {
+			creator, ok := r.state.Entities[na.CreatorID]
+			if !ok {
+				r.reports.LogEngine("Name rejected (p%d.txt): creator entity %d does not exist", pf.PlayerID, na.CreatorID)
+				r.reports.LogEntity(pf.PlayerID, "Name rejected: entity %d does not exist", na.CreatorID)
+				continue
+			}
+			if r.state.UltimateLord(creator.ID) != pf.PlayerID {
+				r.reports.LogEngine("Name rejected (p%d.txt): player %d does not control entity %d (%s)", pf.PlayerID, pf.PlayerID, creator.ID, creator.Name)
+				r.reports.LogEntity(pf.PlayerID, "Name rejected: you do not control %s [%d]", creator.Name, creator.ID)
+				continue
+			}
+			trimmed := strings.TrimSpace(na.Name)
+			if trimmed == "" {
+				r.reports.LogEngine("Name rejected (p%d.txt): empty name for entity %d", pf.PlayerID, creator.ID)
+				continue
+			}
+			r.pendingNames[creator.ID] = append(r.pendingNames[creator.ID], trimmed)
+			r.reports.LogEngine("Queued formed-unit name %q for %s [%d] (from p%d.txt)", trimmed, creator.Name, creator.ID, pf.PlayerID)
 		}
 	}
 }
@@ -158,10 +177,9 @@ func (r *Runner) runQuiescentScheduling() {
 
 func (r *Runner) runZeroDayRoundRobin() bool {
 	anyRan := false
-	ids := r.state.SortedEntityIDs()
 	for pass := 0; pass < maxZeroDayPasses; pass++ {
 		passRan := false
-		for _, id := range ids {
+		for _, id := range r.state.SortedEntityIDs() {
 			e := r.state.Entities[id]
 			if e == nil || e.IsDead() || e.ActiveOrder != nil || len(e.PendingOrders) == 0 {
 				continue
@@ -269,8 +287,12 @@ func (r *Runner) execZeroDay(e *model.Entity, order model.Order) {
 		r.execJoin(e, order)
 	case model.CmdSwear:
 		r.execSwear(e, order)
+	case model.CmdPay:
+		r.execPay(e, order)
 	case model.CmdDeclare:
 		r.execDeclare(e, order)
+	case model.CmdForm:
+		r.execForm(e, order)
 	case model.CmdGarrison:
 		r.execGarrison(e, order)
 	default:
@@ -296,6 +318,8 @@ func (r *Runner) startTimed(e *model.Entity, order model.Order) (int, bool) {
 		return r.startExplore(e)
 	case model.CmdPersuade:
 		return r.startPersuade(e, order)
+	case model.CmdRecruit:
+		return r.startRecruit(e, order)
 	case model.CmdTerrorize:
 		return r.startTerrorize(e, order)
 	case model.CmdWait:
@@ -317,6 +341,8 @@ func (r *Runner) completeTimed(e *model.Entity, order model.Order, persuades map
 		r.completeExplore(e)
 	case model.CmdPersuade:
 		r.completePersuade(e, order, persuades)
+	case model.CmdRecruit:
+		r.completeRecruit(e, order)
 	case model.CmdTerrorize:
 		r.completeTerrorize(e, order)
 	case model.CmdWait:

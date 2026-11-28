@@ -415,7 +415,7 @@ The original game intentionally hid formulas as "limited information." Every ite
 - **G3.3 `FOLLOW` Semantics** `[DEFERRED]`: Clarify duration (`28` days vs `1` target order) and exact behavior if target moves, splits, or disappears.
 - **G3.4 Missing Skill Specs** `[DEFERRED]`: Define mechanics for `18. Shipbuilding`, `25. Fishing`, and clarify whether `57. Engineering` (from order example) exists.
 - **G3.5 `USE` Dispatch Table** `[DEFERRED]`: Define parameters, durations, costs, failure risks, and effects for every usable skill.
-- **G3.6 `FORM` & `RECRUIT` Formulas** `[DEFERRED]`: Exact `FORM` cost function `f(armor, species)`, initial loyalty/morale of formed units, and `RECRUIT` yield function.
+- **G3.6 `FORM` & `RECRUIT` Formulas** `[DECIDED -> §9.6]`: Human `FORM` cost `500 + ((armor - 1) * 100) / 8`, default loyalty `45` (`Indifferent`), morale `75`, FIFO `Names:` queue, and deterministic `RECRUIT` yield based on armor, skills, hometown ownership, and local population cap.
 - **G3.7 `ARMOR` for Places** `[DEFERRED]`: Exact time and silver cost to build/reduce `Place.Walls`.
 - **G3.8 `TELL` & `CANCEL`** `[PARTIAL -> §9.5]`: `CANCEL` keyword finalized; `TELL` protocol deferred.
 
@@ -455,16 +455,24 @@ These concrete defaults resolve the MVP-blocking gaps above and govern initial e
 
 ### 9.1 Calendar, Clock & Deterministic Scheduling (G1.1, G1.4)
 
-- **Calendar**: Starts at `Year = 1, Lune = 1`. Each turn processes days `1..28`. After `Lune 13`, the next turn wraps directly to `Year + 1, Lune = 1` (`YearTurn` is a 0-day boundary). Day-of-Year is `(Lune - 1) * 28 + Day` (`1..364`).
-- **RNG**: `meta.json` stores `rng_seed` (`int64`). Each turn derives a deterministic PRNG from `(rng_seed, turn_number)`.
+- **Calendar**:
+  Starts at `Year = 1, Lune = 1`.
+  Each turn processes days `1..28`.
+  After `Lune 13`, the next turn wraps directly to `Year + 1, Lune = 1` (`YearTurn` is a 0-day boundary).
+  Day-of-Year is `(Lune - 1) * 28 + Day` (`1..364`).
+- **RNG**:
+  `meta.json` stores `rng_seed` (`int64`).
+  Each turn derives a deterministic PRNG from `(rng_seed, turn_number)`.
 - **Intra-Turn Execution Order**:
-  - **Day 0 (turn start)**: Run zero-day round-robin phase, then start the next timed order for every idle entity with queued orders.
+  - **Day 0 (turn start)**:
+    Run zero-day round-robin phase, then start the next timed order for every idle entity with queued orders.
   - **Day Loop (`clock` advances to next event day `d <= 28`)**, where event days are timed-order completions and weekly ticks (`7, 14, 21, 28`):
     1. Complete all timed orders finishing on day `d` in **ascending `EntityID`** order.
     2. If `d % 7 == 0`, execute weekly hooks (weekly combat/spotting check, prisoner escape stub, weekly armor stub) in ascending `EntityID` order.
     3. Run zero-day round-robin phase: iterate entities in **ascending `EntityID`** order, executing at most 1 ready `0`-day order per entity per pass, repeating until a full pass executes 0 orders.
     4. Start the next queued timed order (setting `remaining_days`) for every idle entity whose head order has `duration > 0`.
-  - **End-of-Lune (Day 28)**: Run pipeline phases in fixed order—(1) Economic/Market Clearing (`not implemented`), (2) Upkeep/Salaries (`not implemented`), (3) Magic/Decay/Healing/Lord-Death subordinate release, (4) Automatic End-of-Turn Exploration & Report Generation.
+  - **End-of-Lune (Day 28)**:
+    Run pipeline phases in fixed order—(1) Economic/Market Clearing (`not implemented`), (2) Upkeep/Salaries (`not implemented`), (3) Magic/Decay/Healing/Lord-Death subordinate release, (4) Automatic End-of-Turn Exploration & Report Generation.
 
 ### 9.2 Terrain, Species, Map & Character Loader (G2.1, G2.2, G2.6)
 
@@ -487,14 +495,17 @@ These concrete defaults resolve the MVP-blocking gaps above and govern initial e
   - Entering `Ocean [1]` requires a `Vehicle` (Ship) or `Swimming >= 1`; otherwise the move fails.
   - Standard unit travel days follow §6.1 (`Light Cav: 7`, `Med/Heavy Cav: 14`, `Light Inf: 14`, `Med Inf: 21`, `Heavy Inf: 28`).
   - `Thing` entities carry a `travel_days` field (default `28` for trade goods, `0` for portable artifacts).
-  - Stack travel time = `max(member_travel_days)` across all entities in the stack (unless the stack is aboard a `Vehicle`, which uses the vehicle's speed). If `exit.base_days > 0`, it overrides the base province step.
+  - Stack travel time = `max(member_travel_days)` across all entities in the stack (unless the stack is aboard a `Vehicle`, which uses the vehicle's speed).
+    If `exit.base_days > 0`, it overrides the base province step.
 - **Stack Topology**:
   - Modeled as a rooted tree via `stack_parent_id` (`0` = top of stack / unstacked).
   - `JOIN target`: Same location; requires `target`'s effective attitude toward caller to be `Friendly (1)` or same ultimate lord; prevents cycles; moves caller **and its entire sub-stack** under `target`.
-  - `DROP [unit]`: `DROP 0` detaches caller (with its sub-stack) from `stack_parent_id`. `DROP X` (where `X` is a descendant of caller in the stack) detaches `X` (with `X`'s sub-stack) from `X`'s parent.
+  - `DROP [unit]`: `DROP 0` detaches caller (with its sub-stack) from `stack_parent_id`.
+    `DROP X` (where `X` is a descendant of caller in the stack) detaches `X` (with `X`'s sub-stack) from `X`'s parent.
   - `TAKE thing`: 7 days; requires same location, `thing.kind == "thing"`, and `thing.stack_parent_id == 0`; attaches `thing` under caller.
 - **Non-Top Movement (Desertion)**:
-  - If a non-top unit issues `MOVE` or `ATTACK`, only that unit is extracted (`A > B > C` re-parents `C` to `A` so `A > C` remains and `B` moves solo). Remaining stack members take `Morale = max(0, Morale - 20)` (morale range `0..100`, default `75`) and receive a desertion log message.
+  - If a non-top unit issues `MOVE` or `ATTACK`, only that unit is extracted (`A > B > C` re-parents `C` to `A` so `A > C` remains and `B` moves solo).
+    Remaining stack members take `Morale = max(0, Morale - 20)` (morale range `0..100`, default `75`) and receive a desertion log message.
 - **Combat Stub**:
   - If `MOVE` enters a place with any `Hostile` stack (either side hostile) or `ATTACK` enters a place with any `Hostile` or `Neutral` stack, log `"combat: not implemented (vs Entity <id>)"` to both sides and **block entry** (caller stays in origin place).
 
@@ -560,8 +571,40 @@ These concrete defaults resolve the MVP-blocking gaps above and govern initial e
   - `GARRISON` is strictly ID `29`.
   - `PILLAGE` and `TAX` both map to ID `23`; by name they preserve intent, by numeric `23` the engine treats it as `TAX` if caller's ultimate lord rules the place, else `PILLAGE`.
   - `CANCEL` as the first order line in an entity block clears its persisted pending queue before enqueueing new orders.
-  - Unimplemented commands (`USE`, `STUDY`, `WORK`, `BUY`, `SELL`, `FOLLOW`, `PAY`, `RECRUIT`, `FORM`, `PILLAGE`, `TAX`, `EXECUTE`, `ARMOR`, `TELL`) parse, validate basic arity, schedule on the clock, and emit `<id>: <COMMAND> not implemented` when resolved.
+  - Unimplemented commands (`USE`, `STUDY`, `WORK`, `BUY`, `SELL`, `FOLLOW`, `PILLAGE`, `TAX`, `EXECUTE`, `ARMOR`, `TELL`) parse, validate basic arity, schedule on the clock, and emit `<id>: <COMMAND> not implemented` when resolved.
 - **MVP Visibility (Spotting Bypass)**:
   - `EXPLORE` and end-of-Lune automatic reports display **all** entities in the observer's current `Place`, including colors (`wearing the colors of <lord_id>` when `lord != 0`) and stack relationships.
   - Exits are printed on first visit to a Place (tracked via `visited_places` per entity) or on explicit `EXPLORE`.
 
+### 9.6 Unit Lifecycle & Silver Transfer (`PAY`, `FORM` / `Names:`, `RECRUIT`) (G3.6)
+
+- **`PAY target money [money_left]`** (0 days, same location):
+  - Places and Things cannot pay; Places cannot receive silver; an entity cannot pay itself.
+  - `money >= 0`, `money_left >= 0`.
+  - Mercenary restriction (§2.2): if the payer is a mercenary, the recipient must also be a mercenary with the same `UltimateLord`.
+  - If `money == 0`, desired payment is all silver the payer currently holds; otherwise desired payment is `money`.
+  - If `money > 0 && money_left == 0 && payer.silver < money`, the order fails (`insufficient silver`).
+  - Otherwise `actual = min(desired, max(0, payer.silver - money_left))` is transferred from payer to target (retaining at least `money_left` silver).
+- **`FORM armor [species] [silver] [num_orders]`** (0 days) & **`Names:`**:
+  - Places and Things cannot `FORM`.
+  - `armor` must be `1..9`; `species` defaults to `0` (`Human`) and only `Human` is formable via `FORM` (Undead/Demons require magic).
+  - `silver >= 0`, `num_orders >= 0`.
+  - Creator must have `< 5` direct subordinates (`MaxSubordinates`).
+  - Formation cost for Humans: `cost = 500 + ((armor - 1) * 100) / 8` (`500` at Armor 1 up to `600` at Armor 9).
+  - Creator must have at least `cost` silver. After paying `cost`, `actual_grant = min(silver, creator.silver)` is transferred to the new unit.
+  - New unit starts with: allocated `NextEntityID`, `Count = 1`, `Species = Human`, `Armor = armor`, `Silver = actual_grant`, empty `Skills`, `Lord = creator.ID`, `Loyalty = 45` (`Indifferent`), `Morale = 75`, `DefaultAttitude = Neutral`, `Location = creator.Location`, `StackParent = creator.ID` (stacked directly beneath creator), `VisitedPlaces = {creator.Location: true}`.
+  - **Delegated orders (`num_orders`)**: Moves the next `min(num_orders, len(creator.PendingOrders))` queued orders from `creator.PendingOrders` to the new unit's `PendingOrders`.
+    If `FORM` fails after basic parameter validation (e.g., full subordinates or insufficient silver), those `num_orders` delegated orders are discarded from the creator's queue so the creator does not accidentally execute orders intended for the child unit.
+  - **Naming (`Names:`)**: During order ingestion, `Names:` entries are authorized by `UltimateLord(creator_id) == player_id` and queued FIFO per `creator_id`.
+    When `FORM` succeeds, it pops the next queued name if present and unique (case-insensitive across all entities); otherwise it assigns `Unit <id>` (ensuring uniqueness).
+  - Zero-day round-robin re-reads entity IDs between passes so newly formed units with delegated 0-day orders execute on the same day.
+- **`RECRUIT number_sought pay_offered`** (14 days):
+  - Only living non-player, non-illusion `Human` `Unit` entities may `RECRUIT` (initial PCs cannot recruit per §2.1/§5).
+  - `number_sought >= 1`, `pay_offered >= 0`.
+  - Caller's current `Place` must not be `Ocean` and must have `Population > 0`.
+  - Required bonus per recruit: `req = 5 + armor + sum(15 * L * L for non-magic skills) + sum(100 * L * L for magic skills)`.
+    If caller's `UltimateLord` rules the current `Place`, `req = max(1, (req * 4) / 5)` (20% discount).
+  - Local population cap per 14-day order: `pop_cap = min(place.Population, max(1, place.Population / 20))` (0 if `Population <= 0`).
+  - At completion (Day `clock`), `actual_offer = min(pay_offered, unit.silver)`, `recruited = min(number_sought, pop_cap, actual_offer / req)`.
+  - Silver spent: `0` if `recruited == 0`; if `actual_offer / number_sought >= req`, `spent = (actual_offer * recruited) / number_sought` (prorated offered bonus); otherwise `spent = min(actual_offer, recruited * req)`.
+  - Updates `unit.Count += recruited`, `unit.Silver -= spent`, and `place.Population = max(0, place.Population - recruited)`.
