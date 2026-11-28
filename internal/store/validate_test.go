@@ -1,0 +1,75 @@
+package store
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/mdhender/tnyh/internal/model"
+)
+
+func validBaseState() *model.State {
+	s := model.NewState(model.Meta{
+		Turn:         0,
+		Year:         1,
+		Lune:         1,
+		RNGSeed:      1,
+		NextEntityID: 200,
+		CapitalID:    1,
+	})
+	s.Entities[1] = &model.Entity{
+		ID: 1, Name: "City", Kind: model.KindPlace,
+		Place: &model.PlaceData{Terrain: model.TerrainCity},
+	}
+	s.Entities[2] = &model.Entity{
+		ID: 2, Name: "Plains", Kind: model.KindPlace,
+		Place: &model.PlaceData{Terrain: model.TerrainSteppe},
+	}
+	s.Entities[100] = &model.Entity{
+		ID: 100, Name: "Lord", Kind: model.KindUnit, Location: 1,
+		Unit: &model.UnitData{Count: 1, Armor: 3, IsPlayer: true},
+	}
+	return s
+}
+
+func TestValidateState_Invariants(t *testing.T) {
+	if err := ValidateState(validBaseState()); err != nil {
+		t.Fatalf("expected valid base state, got %v", err)
+	}
+
+	// Subordinate limit (>5)
+	s := validBaseState()
+	for i := 1; i <= 6; i++ {
+		id := model.EntityID(100 + i)
+		s.Entities[id] = &model.Entity{
+			ID: id, Name: "Sub" + string(rune('A'+i)), Kind: model.KindUnit, Location: 1, Lord: 100,
+			Unit: &model.UnitData{Count: 1, Armor: 2},
+		}
+	}
+	if err := ValidateState(s); err == nil || !strings.Contains(err.Error(), "direct subordinates") {
+		t.Fatalf("expected subordinate limit error, got %v", err)
+	}
+
+	// Stack location mismatch
+	s2 := validBaseState()
+	s2.Entities[101] = &model.Entity{
+		ID: 101, Name: "Follower", Kind: model.KindUnit, Location: 2, StackParent: 100,
+		Unit: &model.UnitData{Count: 1, Armor: 2},
+	}
+	if err := ValidateState(s2); err == nil || !strings.Contains(err.Error(), "does not match stack parent") {
+		t.Fatalf("expected stack location mismatch error, got %v", err)
+	}
+
+	// Lord cycle
+	s3 := validBaseState()
+	s3.Entities[101] = &model.Entity{
+		ID: 101, Name: "A", Kind: model.KindUnit, Location: 1, Lord: 102,
+		Unit: &model.UnitData{Count: 1, Armor: 2},
+	}
+	s3.Entities[102] = &model.Entity{
+		ID: 102, Name: "B", Kind: model.KindUnit, Location: 1, Lord: 101,
+		Unit: &model.UnitData{Count: 1, Armor: 2},
+	}
+	if err := ValidateState(s3); err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("expected lord cycle error, got %v", err)
+	}
+}

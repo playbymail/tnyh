@@ -542,8 +542,8 @@ These concrete defaults resolve the MVP-blocking gaps above and govern initial e
       map.json           # places, exits, markets
       entities.json      # units, vehicles, things, events (includes pending order queues)
       characters/        # optional new character JSON files ingested before Day 0
-      orders/            # player order files (*.txt) for this turn
-      reports/           # generated turn reports (<entity_id>.txt)
+      orders/            # normalized UTF-8 player order files (p<player_id>.txt)
+      reports/           # generated UTF-8 turn reports (p<player_id>.txt) + engine.log
     turn-0001/
       meta.json          # post-turn snapshot ready for next turn
       map.json
@@ -551,6 +551,10 @@ These concrete defaults resolve the MVP-blocking gaps above and govern initial e
       orders/
       reports/
   ```
+- **Order Ingestion Assumptions**:
+  - An external process fetches player orders, rejects invalid UTF-8, strips BOM, normalizes line endings to LF, strips trailing spaces (preserving blank lines), and writes `orders/p<player_id>.txt`.
+  - A player file `p<player_id>.txt` may only submit orders for entities whose `UltimateLord == player_id`; unauthorized entity blocks are logged and ignored.
+  - Each player receives one combined UTF-8 text report `reports/p<player_id>.txt` covering the PC and all entities in its Telepathy control subtree, plus an engine-wide `reports/engine.log`.
 - **Order Parser**:
   - Accepts case-insensitive command names or numeric IDs.
   - `GARRISON` is strictly ID `29`.
