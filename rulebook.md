@@ -1,6 +1,8 @@
 # T'Nyc (TNYC) — Game Engine Rulebook & Specification
 
-> Authoritative mechanical specification distilled from `TNYC.txt` (Rules v0.1.11) for engine implementation. Flavor prose and historical PBM administration details are omitted. Anything marked **[GAP]** is unspecified in the original rules and requires an explicit design decision before implementation.
+> Authoritative mechanical specification distilled from `TNYC.txt` (Rules v0.1.11) for engine implementation.
+> Flavor prose and historical PBM administration details are omitted.
+> Anything marked **[GAP]** is unspecified in the original rules and requires an explicit design decision before implementation.
 
 ---
 
@@ -27,7 +29,8 @@
 | 12 | Winter | Ice Death | Weather cools |
 | 13 | Winter | Sunreturning | Shortest day |
 
-- **Named weeks**: `Years' Turn`, `Ice Break Week`, `First Seed`, `Storm Birth`, `Fire Loom`, `Burn Day`, `Deserters' Day`. **[GAP G1: exact day mappings and gameplay effects of seasons, weather/storms, harvest, and named weeks.]**
+- **Named weeks**: `Years' Turn`, `Ice Break Week`, `First Seed`, `Storm Birth`, `Fire Loom`, `Burn Day`, `Deserters' Day`.
+  **[GAP G1: exact day mappings and gameplay effects of seasons, weather/storms, harvest, and named weeks.]**
 
 ---
 
@@ -46,9 +49,12 @@ Entities **cannot be subdivided** (e.g., a unit of 20 soldiers cannot be split i
 #### Entity Kinds
 
 1. **Unit / Character** (PC, NPC, troop unit, mercenary unit, summoned/undead/illusory unit)
-   - `Count`: number of figures/members (`>= 1`). Initial PC has `Count = 1` and cannot use `RECRUIT`.
-   - `Species`: default `Human` (`0`). Non-humans, `Undead`, `Demon` exist.
-   - `Armor`: integer `1..9` for standard units (`1..3` Light, `4..6` Medium, `7..9` Heavy). Monster/demon bosses may exceed `9` (e.g., `11`).
+   - `Count`: number of figures/members (`>= 1`).
+      Initial PC has `Count = 1` and cannot use `RECRUIT`.
+   - `Species`: default `Human` (`0`).
+      Non-humans, `Undead`, `Demon` exist.
+   - `Armor`: integer `1..9` for standard units (`1..3` Light, `4..6` Medium, `7..9` Heavy).
+      Monster/demon bosses may exceed `9` (e.g., `11`).
    - `Silver`: integer currency (silver pennies).
    - `Skills`: `map[SkillID]int`, proficiency `0..10` (default `0`).
    - `Lord`: controlling Entity ID (`0`/self = free agent).
@@ -86,9 +92,11 @@ Entities **cannot be subdivided** (e.g., a unit of 20 soldiers cannot be split i
 
 ### 2.2 Control Hierarchy (Telepathy Tree) & Loyalty
 
-- **Fan-out limit**: Every non-Thing entity can directly control at most **5** subordinates. Subordinates can each control 5 more, recursively forming a tree.
+- **Fan-out limit**: Every non-Thing entity can directly control at most **5** subordinates.
+  Subordinates can each control 5 more, recursively forming a tree.
 - **Ultimate Lord**: The root entity at the top of an entity's control chain.
-- **Colors**: Non-stealthy entities display their direct lord's Entity ID ("wearing the colors of `<lord_id>`"). Extremely sneaky entities conceal colors automatically; visibility depends on target stealth vs. observer discernment.
+- **Colors**: Non-stealthy entities display their direct lord's Entity ID ("wearing the colors of `<lord_id>`").
+  Extremely sneaky entities conceal colors automatically; visibility depends on target stealth vs. observer discernment.
 - **Loyalty Grades** (highest to lowest):
   1. `Fanatic`
   2. `Extreme`
@@ -103,7 +111,8 @@ Entities **cannot be subdivided** (e.g., a unit of 20 soldiers cannot be split i
 
 #### Control Invariants
 - Combat does **not** directly transfer control of units or places.
-- Existing entities change control only via `PERSUADE`, `TERRORIZE`, or `SWEAR`. New controlled entities are created via `FORM` or magic (`Summoning`, `Necromancy`, `Illusions`).
+- Existing entities change control only via `PERSUADE`, `TERRORIZE`, or `SWEAR`.
+  New controlled entities are created via `FORM` or magic (`Summoning`, `Necromancy`, `Illusions`).
 - **Defection**: When a unit changes lord, its entire subordinate subtree transfers with it.
 - **Overflow to Free Agent**: If `PERSUADE` or `SWEAR` would assign an entity to a lord who already has 5 subordinates (or `SWEAR 0`), the entity becomes a **free agent** (unless it is the player's own primary PC).
 - **Lord Death**: Subordinates of a killed entity become free agents at the **end of their turn**.
@@ -116,12 +125,16 @@ Entities **cannot be subdivided** (e.g., a unit of 20 soldiers cannot be split i
 
 ### 2.3 Stacks
 
-A **Stack** is a physical vertical ordering of entities (`Top -> ... -> Bottom`) in the same location. A stack is **not** an entity, though the top entity's ID often acts as the stack handle.
+A **Stack** is a physical vertical ordering of entities (`Top -> ... -> Bottom`) in the same location.
+A stack is **not** an entity, though the top entity's ID often acts as the stack handle.
 
-- **Formation**: `FORM` automatically stacks the new unit under its creator. `JOIN` attaches the caller (and everything stacked beneath it) under a friendly target. `DROP` removes a unit from a stack.
+- **Formation**: `FORM` automatically stacks the new unit under its creator.
+  `JOIN` attaches the caller (and everything stacked beneath it) under a friendly target.
+  `DROP` removes a unit from a stack.
 - **Movement**:
   - Movement orders (`MOVE`, `ATTACK`) on the **top** entity move the entire stack together.
-  - A **non-top** entity issuing a movement order extracts itself from the stack (leaving the rest intact: `A > B > C` becomes `A > C` plus solo `B`) and triggers a **desertion** morale penalty on the remaining stack equivalent to `B` dying in combat. Use `DROP` first to avoid desertion.
+  - A **non-top** entity issuing a movement order extracts itself from the stack (leaving the rest intact: `A > B > C` becomes `A > C` plus solo `B`) and triggers a **desertion** morale penalty on the remaining stack equivalent to `B` dying in combat.
+    Use `DROP` first to avoid desertion.
 - **Combat**:
   - Attacks against any member of a stack generally engage the entire stack.
   - Top entity's `Military Tactics`, `Naval Tactics`, and `Military Leadership` apply to the stack.
@@ -130,7 +143,8 @@ A **Stack** is a physical vertical ordering of entities (`Top -> ... -> Bottom`)
   - Stack attitude = top unit's attitude toward the other entity.
   - If an entity has no specific attitude (or is Neutral/unset), it inherits its **ultimate lord's** attitude.
 - **Stealth / Theft**:
-  - All units in a stack participate. Units with `Stealth = 0` do not improve theft skill and increase detection risk, though their combat skills still help defend if caught.
+  - All units in a stack participate.
+    Units with `Stealth = 0` do not improve theft skill and increase detection risk, though their combat skills still help defend if caught.
 - **Other Actions**:
   - Generally use only the issuing entity's active skill, while other stack members may incur passive/defensive consequences.
   - `PERSUADE` targets a single entity, never a stack.
@@ -208,7 +222,8 @@ A **Stack** is a physical vertical ordering of entities (`Top -> ... -> Bottom`)
 
 ### 4.2 Progression, Study & Maintenance
 
-- **Proficiency range**: `0..10`. Every 3 levels marks a new tier.
+- **Proficiency range**: `0..10`.
+  Every 3 levels marks a new tier.
   - Combat tiers: `1` Green, `2` Trained, `3` Veteran, `4` Elite, `>6` Heroic.
   - Magic tiers: `3` Apprentice complete, `6–7` Mastery.
 - **Study success probability**:
@@ -225,9 +240,16 @@ A **Stack** is a physical vertical ordering of entities (`Top -> ... -> Bottom`)
 
 ### 4.3 Special Magic Unit Rules
 
-- **Illusions**: Have a lord and accept orders. `MOVE` always works. Orders requiring real power (combat, skill use, selling) cause the illusion to evaporate (except high-level near-real illusions). Can represent units or Things, or conceal real forces.
-- **Undead (Necromancy)**: Slow; hindered by running water; decay over time; replenished by battles or raiding high-population provinces; generally disliked by NPCs.
-- **Demons (Summoning)**: Powerful, expensive maintenance, reliable while binding holds; rebel and turn hostile (including against the summoner) when binding weakens/expires or unpaid. Armor cannot be changed.
+- **Illusions**:
+  Have a lord and accept orders.
+  `MOVE` always works.
+  Orders requiring real power (combat, skill use, selling) cause the illusion to evaporate (except high-level near-real illusions).
+  Can represent units or Things, or conceal real forces.
+- **Undead (Necromancy)**:
+  Slow; hindered by running water; decay over time; replenished by battles or raiding high-population provinces; generally disliked by NPCs.
+- **Demons (Summoning)**:
+  Powerful, expensive maintenance, reliable while binding holds; rebel and turn hostile (including against the summoner) when binding weakens/expires or unpaid.
+  Armor cannot be changed.
 
 ---
 
@@ -288,7 +310,8 @@ Parameters in `[brackets]` are optional and default to `0`.
 | Heavy infantry | 7–9 | 28 days (4 weeks) |
 | Things (trade goods) | — | 28 days (4 weeks) **[GAP G2: hauling penalty on carrier stack?]** |
 
-- Moving into a place containing hostile units (or neutral units under `ATTACK`) triggers combat. Taking **significant losses** cancels entry into the destination province.
+- Moving into a place containing hostile units (or neutral units under `ATTACK`) triggers combat.
+  Taking **significant losses** cancels entry into the destination province.
 - **Combat throttle**: A unit can fight a specific enemy unit at most **once per Lune** in a given province due to movement (non-movement orders can still trigger additional combat).
 
 ### 6.2 Combat, Capture & Booty
@@ -318,11 +341,16 @@ Parameters in `[brackets]` are optional and default to `0`.
 
 ### 7.1 Execution Loop (1 Lune = Days 0..28)
 
-1. **Order Ingestion**: Parse player order sheets. If `CANCEL` appears at the start of an entity's orders, clear its pending queue before enqueueing. Apply `Names:` mappings to units created by `FORM` (unnamed formed units receive auto-generated names next turn).
+1. **Order Ingestion**:
+   Parse player order sheets.
+   If `CANCEL` appears at the start of an entity's orders, clear its pending queue before enqueueing.
+   Apply `Names:` mappings to units created by `FORM` (unnamed formed units receive auto-generated names next turn).
 2. **Semi-Concurrent Discrete-Event Loop** (while `clock < 28`):
    - **Zero-day phase**: Repeatedly execute the head order of each entity whose head order has `duration == 0` (round-robin across entities) until every entity with orders is executing or waiting on a `duration > 0` order.
    - **Time advance**: Advance `clock` to the earliest completion day (`<= 28`) among active timed orders (and weekly boundaries at days 7, 14, 21, 28 for weekly spotting/combat, prisoner escape checks, weekly armor retraining).
-   - **Order completion**: Resolve orders completing at `clock`. If an order fails, immediately advance the entity's queue to its next order (do not abort remaining orders). Multi-turn orders (e.g., `STUDY 13 42`) carry remaining days into the next Lune.
+   - **Order completion**: Resolve orders completing at `clock`.
+     If an order fails, immediately advance the entity's queue to its next order (do not abort remaining orders).
+     Multi-turn orders (e.g., `STUDY 13 42`) carry remaining days into the next Lune.
    - Repeat from Zero-day phase until `clock == 28`.
 3. **End-of-Lune Phase** (Day 28):
    - **Economic cycle**: Clear all pending `BUY` bids and `SELL` offers; update market prices and provincial production/consumption.
