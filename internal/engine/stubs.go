@@ -24,7 +24,7 @@ func (r *Runner) execZeroDayStub(e *model.Entity, order model.Order) {
 	r.reports.LogEngine("Day %d: entity %d (%s): %s: not implemented", r.clock, e.ID, e.Name, verb)
 }
 
-// startTimedStub schedules deferred timed commands using their rulebook duration.
+// startTimedStub schedules deferred timed commands using their spec default duration (spec/orders.md).
 func (r *Runner) startTimedStub(e *model.Entity, order model.Order) (int, bool) {
 	dur := model.DefaultCommandDuration(order.Command, order.Params)
 	if dur <= 0 {

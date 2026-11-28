@@ -16,7 +16,7 @@
 .env.local
 .env.*.local
 .idea/
-TNYC.txt
 /games/
 
 # agents sometimes drop build files in the root; ignore them
+/tnyh

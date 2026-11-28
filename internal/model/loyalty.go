@@ -13,7 +13,7 @@ const (
 	LunesPerYear      = 13
 )
 
-// LoyaltyGrade converts a numeric loyalty score (0..100) into its rulebook grade (§9.4).
+// LoyaltyGrade converts a numeric loyalty score (0..100) into its grade (spec/registries.md).
 func LoyaltyGrade(score int, isPlayer bool) string {
 	if isPlayer {
 		return "Player"

@@ -7,7 +7,7 @@ import (
 	"github.com/playbymail/tnyh/internal/model"
 )
 
-// ValidateState verifies structural, referential, and rulebook invariants for a world snapshot.
+// ValidateState verifies structural, referential, and global state invariants for a world snapshot (spec/state.md).
 func ValidateState(state *model.State) error {
 	if state == nil {
 		return fmt.Errorf("state is nil")

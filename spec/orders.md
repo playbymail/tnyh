@@ -1,0 +1,337 @@
+# Order Transitions
+
+Every command is specified as a state transition: `(State, Actor, Params) -> (State', Logs)`.
+
+- **General Rule (Timed Orders)**: `KindThing` entities cannot execute any timed (`duration > 0`) order (`startTimed` fails immediately and logs `"Things cannot execute timed orders"`). Only `0`-day `JOIN` and `DROP` are permitted for `Thing`s (`DECLARE`, `SWEAR`, `PAY`, `FORM`, `GARRISON` explicitly reject `KindThing` or no-op as noted below).
+- **General Rule (Failure)**: A failed order never aborts remaining orders in `Actor.PendingOrders`; the entity immediately advances to its next queued order (except `FORM`, which explicitly discards `num_orders` delegated orders on failure).
+- **General Rule (Parameters)**: Up to 4 integer params (`p0..p3`); omitted trailing params default to `0`.
+
+---
+
+## Command Index
+
+Unused IDs: `7`, `13`, `17`, `22`.
+
+| ID | Verb | Phase | Default Duration | Status |
+|---:|---|---|---:|---|
+| `0` | `HOLD` | Timed | `7d` | `LOCKED` |
+| `1` | `MOVE` | Timed | `TravelDays` (`7..28d`) | `LOCKED` (combat `STUBBED`) |
+| `2` | `ATTACK` | Timed | `TravelDays` (`7..28d`) | `LOCKED` (combat `STUBBED`) |
+| `3` | `USE` | Timed | `28d` (varies) | `STUBBED` |
+| `4` | `TAKE` | Timed | `7d` | `LOCKED` |
+| `5` | `DROP` | `0`-day | `0d` | `LOCKED` |
+| `6` | `JOIN` | `0`-day | `0d` | `LOCKED` |
+| `8` | `STUDY` | Timed | `p1` if `> 0` else `28d` | `STUBBED` |
+| `9` | `WORK` | Timed | `7d` | `STUBBED` |
+| `10` | `BUY` | Timed | `7d` | `STUBBED` |
+| `11` | `SELL` | Timed | `7d` | `STUBBED` |
+| `12` | `FOLLOW` | Timed | `28d` (varies) | `STUBBED` |
+| `14` | `EXPLORE` | Timed | `7d` | `LOCKED` (spotting `STUBBED`) |
+| `15` | `PERSUADE` | Timed | `7d` | `LOCKED` |
+| `16` | `SWEAR` | `0`-day | `0d` | `LOCKED` |
+| `18` | `PAY` | `0`-day | `0d` | `LOCKED` |
+| `19` | `DECLARE` | `0`-day | `0d` | `LOCKED` |
+| `20` | `RECRUIT` | Timed | `14d` | `LOCKED` |
+| `21` | `FORM` | `0`-day | `0d` | `LOCKED` |
+| `23` | `PILLAGE` / `TAX` | Timed | `7d` | `STUBBED` |
+| `24` | `EXECUTE` | Timed | `28d` | `STUBBED` |
+| `25` | `TERRORIZE` | Timed | `7d` | `LOCKED` |
+| `26` | `WAIT` | Timed | `p0` if `> 0` else `7d` | `LOCKED` |
+| `27` | `ARMOR` | Timed | `7d` (varies) | `STUBBED` |
+| `28` | `TELL` | `0`-day | `0d` (varies) | `STUBBED` |
+| `29` | `GARRISON` | `0`-day | `0d` | `LOCKED` |
+| — | `CANCEL` | Ingestion | Meta | `LOCKED` |
+
+---
+
+## 1. Movement & Idle Orders
+
+### `0` `HOLD`
+- **Signature**: `HOLD` | **Duration**: `7` days | **Status**: `LOCKED`
+- **Intent**: Remain in current location for 1 week (equivalent to `MOVE 0`).
+- **Preconditions**: `Actor.Kind != KindThing`.
+- **State Mutations**: None.
+- **Reports**: Logs `"Held position in place <Location>"` on completion.
+
+### `26` `WAIT`
+- **Signature**: `WAIT [Days]` | **Duration**: `Days` if `Days > 0` else `7` | **Status**: `LOCKED`
+- **Intent**: Idle for a specified number of days (may span turns).
+- **Preconditions**: `Actor.Kind != KindThing`.
+- **State Mutations**: None.
+- **Reports**: Logs `"Finished waiting (<days> days)"` on completion.
+
+### `1` `MOVE` and `2` `ATTACK`
+- **Signature**: `MOVE Direction [Dir2 Dir3 Dir4]` / `ATTACK [Direction]` | **Duration**: `TravelDays` (`7..28` days) | **Status**: `LOCKED` (combat `STUBBED`)
+- **Parse-Time Expansion**: Multi-direction parameters (`> 1` param) expand into sequential single-direction `MOVE`/`ATTACK` orders (skipping `0`s).
+- **Intent**: Move `Actor` (and its stack if top-of-stack) along `Direction`. `MOVE` fights `Hostile` stacks; `ATTACK` fights `Hostile` and `Neutral` stacks.
+- **Start Preconditions**:
+  - `Actor.Kind` not in `{KindPlace, KindThing}`.
+  - If `Direction == 0`: degenerates to 7-day `HOLD`.
+  - `exit = PlaceExit(Actor.Location, Direction)` exists; `dest = Entities[exit.DestID]` is a valid `Place`.
+  - **Side Effect Before Ocean Check**: If `Actor.StackParent != 0`, immediately invokes `ExtractDeserter(Actor)` (see [subroutines.md](subroutines.md#2-stack-desertion)).
+  - If `dest.Place.Terrain == TerrainOcean`, `CanEnterOcean(State, Actor.ID)` must be `true`.
+  - Duration = `TravelDays(State, Actor.ID, exit)`.
+- **Completion Preconditions & Mutations**:
+  - Re-verify `exit` and `dest` exist (abort without moving if gone).
+  - Run `CheckEncounter(Actor, dest.ID, isAttack=(cmd == ATTACK))`:
+    - If blocked: run `ResolveCombat` stub (logs `"combat: not implemented"` to both sides + engine; **no movement**).
+  - Else move entire subtree: for every living `m` in `StackSubtree(Actor.ID)`:
+    - `m.Location = dest.ID`.
+  - If `Actor.MarkVisited(dest.ID) == true` (first visit): invoke `ObservePlace(Actor, showExits=true)`.
+- **Reports**: Logs departure on start; logs arrival to `Actor` and `"Moved with <Actor>"` to stack subordinates on completion.
+- **Gaps**: `[GAP G4.1]` Full combat resolution & per-Lune combat throttle; `[GAP G2.1]` terrain multipliers.
+
+---
+
+## 2. Stack & Inventory Orders
+
+### `5` `DROP`
+- **Signature**: `DROP [Unit]` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Detach caller or a stacked descendant from a stack cleanly (without triggering desertion).
+- **Preconditions**:
+  - `Actor.Kind != KindPlace`.
+  - If `Unit == 0`: if `Actor.StackParent == 0`, logs no-op and returns.
+  - If `Unit != 0`: `Unit != Actor.ID` and `IsInSubstack(Actor.ID, Unit)` must be `true`.
+- **State Mutations**:
+  - If `Unit == 0`: `Actor.StackParent = 0` (brings `Actor`'s own sub-stack along).
+  - If `Unit != 0`: `Entities[Unit].StackParent = 0` (brings `Unit`'s sub-stack along).
+- **Reports**: Logs detachment to both actor and detached/former-parent entity.
+
+### `6` `JOIN`
+- **Signature**: `JOIN Stack` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Stack `Actor` (and its entire sub-stack) directly beneath friendly entity `Stack`.
+- **Preconditions**:
+  - `Actor.Kind != KindPlace`.
+  - `target = Entities[Stack]` exists, `target.Kind != KindPlace`, `!target.IsDead()`, `target.ID != Actor.ID`.
+  - `target.Location == Actor.Location`.
+  - `!IsInSubstack(Actor.ID, target.ID)` (cycle guard).
+  - `EffectiveAttitude(target.ID, Actor.ID) == Friendly (1)`.
+- **State Mutations**:
+  - `Actor.StackParent = target.ID` (implicitly detaches from prior parent if already stacked).
+- **Reports**: Logs join to `Actor` and `target`.
+
+### `4` `TAKE`
+- **Signature**: `TAKE Thing` | **Duration**: `7` days | **Status**: `LOCKED`
+- **Intent**: Pick up an unstacked ("lying loose") `Thing` in the current place.
+- **Start & Completion Preconditions**:
+  - `Actor.Kind` not in `{KindPlace, KindThing}`.
+  - `target = Entities[Thing]` exists, `target.Kind == KindThing`, `target.Location == Actor.Location`, `target.StackParent == 0`.
+- **State Mutations (on completion)**:
+  - `target.StackParent = Actor.ID`.
+- **Reports**: Logs pickup to `Actor`.
+
+---
+
+## 3. Control, Diplomacy & Loyalty Orders
+
+### `19` `DECLARE`
+- **Signature**: `DECLARE [Entity] Opinion` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Set default world attitude (`Entity == 0`) or explicit attitude toward `Entity`.
+- **Preconditions**:
+  - `Opinion` in `{1 (Friendly), 2 (Neutral), 3 (Hostile)}`.
+  - If `Entity != 0`: `Entities[Entity]` exists.
+- **State Mutations**:
+  - If `Entity == 0`: `Actor.DefaultAttitude = Opinion`.
+  - Else: `Actor.Attitudes[Entity] = Opinion`.
+- **Reports**: Logs attitude change to `Actor`.
+
+### `29` `GARRISON`
+- **Signature**: `GARRISON [State]` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Toggle automatic hostility response to `PILLAGE` or `TERRORIZE` in `Actor.Location`. (Strictly ID `29`; original detail text typo `28` ignored.)
+- **Preconditions**: `Actor.Kind` not in `{KindThing, KindPlace}`.
+- **State Mutations**: `Actor.Garrison = (State != 0)`.
+- **Reports**: Logs `"Garrison state set ON/OFF"`.
+
+### `16` `SWEAR`
+- **Signature**: `SWEAR [LordEntity]` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Voluntarily transfer allegiance of `Actor` (and implicitly its subordinate subtree) to `LordEntity`, or become a free agent.
+- **Preconditions**:
+  - `Actor.Kind != KindThing`.
+  - **Mercenary Restrictions**: If `Actor.Unit != nil && Actor.Unit.IsMercenary`:
+    - If `Actor.Lord != 0` and `Entities[Actor.Lord]` is also a mercenary -> **fail** (only the mercenary commander may be sworn).
+    - If `LordEntity != 0` and `Entities[LordEntity]` is a mercenary -> **fail** (mercenaries may only swear to non-mercenaries).
+  - If `LordEntity != 0 && LordEntity != Actor.ID`:
+    - `newLord = Entities[LordEntity]` exists and `newLord.CanHaveSubordinates()`.
+    - `LordEntity` not in `ControlSubtree(Actor.ID)` (cycle guard).
+- **State Mutations**:
+  - If `LordEntity == 0 || LordEntity == Actor.ID`: `Actor.Lord = 0`.
+  - Else if `Actor.Lord != LordEntity && len(Subordinates(LordEntity)) >= MaxSubordinates (5)`:
+    - **Overflow to Free Agent**: `Actor.Lord = 0`.
+  - Else: `Actor.Lord = LordEntity`.
+  - *(Note: `Actor.Loyalty` is not reset by `SWEAR`; Things stacked under `Actor` remain stacked under `Actor`.)*
+- **Reports**: Logs allegiance change to `Actor`, `newLord`, and `oldLord` (if changed).
+
+### `15` `PERSUADE`
+- **Signature**: `PERSUADE Entity [Skill] [Bribe]` | **Duration**: `7` days | **Status**: `LOCKED`
+- **Intent**: Strengthen loyalty of a friendly entity or erode/convert loyalty of a foreign entity via skill + optional silver bribe. Targets a single entity, never a stack.
+- **Start Preconditions**:
+  - `Actor.Kind != KindThing`.
+  - `target = Entities[Entity]` exists, `target.Kind != KindThing`, `!target.IsDead()`, `SameLocation(Actor, target)`.
+- **Completion Behavior & State Mutations**:
+  - Re-verify `target` exists, `target.Kind != KindThing`, `!target.IsDead()`, `SameLocation(Actor, target)`.
+  - **Bribe Transfer** (happens even if `target.IsPlayer()`):
+    - If `Bribe > 0` and `Actor.Silver() > 0`: `actualBribe = min(Bribe, Actor.Silver())`; `Actor.AddSilver(-actualBribe)`; `target.AddSilver(actualBribe)`.
+  - **PC Immunity**: If `target.IsPlayer()`: log attempt + `actualBribe` to both `Actor` and `target`; **stop** (no loyalty/lord mutation).
+  - **Power Calculation**:
+    - `skillScore = (2 * SkillLevel(Skill) if Skill.IsValid()) + (SkillLevel(Oratory) if Skill != Oratory) + (SkillLevel(Courtliness) if Skill != Courtliness)`
+    - `bribeBonus = floor(sqrt(actualBribe / 10.0))` (if `actualBribe > 0`, else `0`)
+    - `delta = 2 + skillScore / 2 + bribeBonus`
+  - **Same-Day Batching**: Accumulate `delta` into `batch[(target.ID, UltimateLord(Actor.ID))]`, tracking `BestPersuaderID` (highest individual `delta`, tie-break lowest `EntityID`).
+  - **Batch Flush** (after all timed completions on day `clock`, sorted by `(TargetID, UltimateLordID)`):
+    - Let `targetUlt = UltimateLord(target.ID)`.
+    - If `targetUlt != 0 && targetUlt == batchKey.UltimateLordID` (friendly):
+      - `target.Loyalty = ClampLoyalty(target.Loyalty + totalDelta)`
+    - Else (hostile):
+      - `target.Loyalty -= totalDelta`
+      - If `target.Loyalty <= 0`: call `ConvertEntity(target, bestPersuader, PersuadeFlipScore=15, "persuasion")`.
+- **Reports**: Logs persuasion power, loyalty delta, conversion, or subversion alert to `target.Lord`.
+
+### `25` `TERRORIZE`
+- **Signature**: `TERRORIZE [Target] [Severity] [Mode]` | **Duration**: `7` days | **Status**: `LOCKED` (`Mode` currently unused)
+- **Intent**: Coerce loyalty/control via combat power and severity (`1..10`); triggers local garrisons and depopulates Places at high severity.
+- **Start Preconditions**:
+  - `Actor.Kind != KindThing`.
+  - `targetID = Target` if `Target != 0` else `Actor.Location`.
+  - `target = Entities[targetID]` exists, `target.Kind != KindThing`, `!target.IsDead()`, `SameLocation(Actor, target)`.
+- **Completion Behavior & State Mutations**:
+  - Clamp `severity` to `1..10`.
+  - Re-verify `target` present and valid.
+  - **Garrison Trigger**: Call `TriggerGarrisons(Actor)`.
+  - **Population Damage**: If `target.Kind == KindPlace && severity > 3`:
+    - `loss = (target.Place.Population * (severity - 3)) / 100`
+    - `target.Place.Population = max(0, target.Place.Population - loss)`
+  - **PC Immunity**: If `target.IsPlayer()`: log attempt to both; **stop**.
+  - **Power Calculation**:
+    - `combatPower = max(1, Actor.Unit.Count * (Melee + Archery + Cavalry))` (or `1` if non-`Unit`)
+    - `delta = severity + min(10, combatPower / 10)`
+  - **Loyalty / Conversion**:
+    - If `UltimateLord(target.ID) != 0 && UltimateLord(target.ID) == UltimateLord(Actor.ID)` (friendly):
+      - If `target.Loyalty < MaxTerrorLoyalty (79)`: `target.Loyalty = min(79, target.Loyalty + delta)` (never lowers loyalty if already `>= 79`).
+    - Else (hostile):
+      - `target.Loyalty -= delta`
+      - If `target.Loyalty <= 0`: call `ConvertEntity(target, Actor, TerrorFlipScore=10, "terror")`.
+- **Reports**: Logs population loss, loyalty change, conversion, or terror alert to `target.Lord`.
+
+---
+
+## 4. Unit Lifecycle & Silver Orders
+
+### `18` `PAY`
+- **Signature**: `PAY Entity Money [MoneyLeft]` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Transfer silver to another entity in the same location while optionally retaining a floor (`MoneyLeft`).
+- **Preconditions**:
+  - `Actor.Kind` not in `{KindThing, KindPlace}`.
+  - `Money >= 0`, `MoneyLeft >= 0`.
+  - `target = Entities[Entity]` exists, `!target.IsDead()`, `target.Kind != KindPlace`, `target.ID != Actor.ID`, `target.Location == Actor.Location`.
+  - **Mercenary Rule**: If `Actor.Unit.IsMercenary`, `target` must have `target.Unit.IsMercenary == true` and same non-zero `UltimateLord`.
+  - Let `avail = Actor.Silver()`, `desired = (avail if Money == 0 else Money)`.
+  - If `Money > 0 && MoneyLeft == 0 && avail < Money` -> **fail** (`insufficient silver`).
+- **State Mutations**:
+  - `actual = min(desired, max(0, avail - MoneyLeft))`
+  - If `actual > 0`: `Actor.AddSilver(-actual)`; `target.AddSilver(actual)`.
+- **Reports**: Logs transfer (or `0` silver retained) to `Actor`, and receipt to `target` if `actual > 0`.
+
+### `21` `FORM`
+- **Signature**: `FORM Armor [Species] [Silver] [NumOrders]` | **Duration**: `0` days | **Status**: `LOCKED`
+- **Intent**: Create a new 1-member Human unit stacked beneath `Actor`, optionally transferring silver and delegating queued orders.
+- **Formation Cost**: `cost = 500 + ((clamp(Armor, 1, 9) - 1) * 100) / 8` (`500` at Armor 1 .. `600` at Armor 9).
+- **Preconditions**:
+  - `Actor.Kind` not in `{KindThing, KindPlace}`.
+  - `1 <= Armor <= 9`.
+  - `Species == SpeciesHuman (0)` (Undead/Demons require magic).
+  - `Silver >= 0`, `NumOrders >= 0`.
+  - `len(Subordinates(Actor.ID)) < MaxSubordinates (5)`.
+  - `Actor.Silver() >= cost`.
+- **Failure Behavior (Special)**:
+  - On **any** precondition failure above, discard `min(NumOrders, len(Actor.PendingOrders))` orders from the front of `Actor.PendingOrders` so `Actor` does not execute orders intended for the child unit.
+- **State Mutations (on success)**:
+  - `Actor.AddSilver(-cost)`
+  - `actualGrant = min(Silver, max(0, Actor.Silver()))`; `Actor.AddSilver(-actualGrant)`
+  - `newID = AllocateEntityID()`
+  - `name = ResolveFormedUnitName(Actor.ID, newID)`
+  - Pop `take = min(NumOrders, len(Actor.PendingOrders))` orders from front of `Actor.PendingOrders` into `delegated`.
+  - Create `State.Entities[newID]`:
+    - `Kind = KindUnit`, `Location = Actor.Location`, `Lord = Actor.ID`, `Loyalty = 45 (Indifferent)`, `DefaultAttitude = Neutral (2)`, `StackParent = Actor.ID`, `PendingOrders = delegated`, `VisitedPlaces = {Actor.Location: true}`.
+    - `Unit = { Species: Human(0), Count: 1, Armor: Armor, Silver: actualGrant, Skills: nil, Morale: 75 }`.
+  - Because zero-day round-robin re-reads `SortedEntityIDs()`, `newUnit` can execute delegated `0`-day orders on the same day.
+- **Reports**: Logs creation to `Actor`, `newUnit`, and `engine.log`.
+
+### `20` `RECRUIT`
+- **Signature**: `RECRUIT NumberSought PayOffered` | **Duration**: `14` days | **Status**: `LOCKED`
+- **Intent**: Recruit additional members matching `Actor`'s species, armor, and skills from local `Place.Population`.
+- **Start & Completion Preconditions**:
+  - `Actor.Kind == KindUnit`, `Actor.Unit != nil`, `!Actor.IsPlayer()`, `!Actor.Unit.IsIllusion`, `Actor.Unit.Species == SpeciesHuman (0)`.
+  - `NumberSought >= 1`, `PayOffered >= 0`.
+  - `place = Entities[Actor.Location]` is a valid `Place` with `Terrain != TerrainOcean` and `Population > 0`.
+- **Completion Formulas & State Mutations**:
+  - `actualOffer = min(PayOffered, max(0, Actor.Silver()))`
+  - `ownedPlace = (UltimateLord(place.ID) != 0 && UltimateLord(place.ID) == UltimateLord(Actor.ID))`
+  - Required bonus per recruit:
+    - `req = 5 + Actor.Unit.Armor + sum(15 * L * L for non-magic skills with L > 0) + sum(100 * L * L for magic skills with L > 0)`
+    - If `ownedPlace`: `req = max(1, (req * 4) / 5)` (20% discount).
+  - `popCap = min(place.Place.Population, max(1, place.Place.Population / 20))`
+  - `recruited = min(NumberSought, popCap, actualOffer / req)`
+  - If `recruited > 0`:
+    - `spent = (actualOffer * recruited) / NumberSought` if `actualOffer / NumberSought >= req`, else `min(actualOffer, recruited * req)`
+    - `Actor.Unit.Count += recruited`
+    - `Actor.AddSilver(-spent)`
+    - `place.Place.Population = max(0, place.Place.Population - recruited)`
+- **Reports**: Logs recruitment start, completion summary to `Actor`, and telemetry to `engine.log`.
+
+---
+
+## 5. Exploration & Meta Directives
+
+### `14` `EXPLORE`
+- **Signature**: `EXPLORE` | **Duration**: `7` days | **Status**: `LOCKED` (spotting `STUBBED`)
+- **Intent**: Inspect current place immediately, forcing exit listing regardless of prior visits.
+- **Start Preconditions**: `Actor.Kind` not in `{KindThing, KindPlace}`.
+- **Completion State Mutations**: `Actor.MarkVisited(Actor.Location)`; calls `ObservePlace(Actor, showExits=true)`.
+
+### `CANCEL` (Meta-Directive)
+- **Placement**: First line inside an `Entity` block in `orders/p<id>.txt` (ignored with warning if placed after order lines).
+- **Duration**: Ingestion-time (`Phase 0b`) | **Status**: `LOCKED`
+- **State Mutations**: Clears `Actor.PendingOrders = nil` and `Actor.ActiveOrder = nil` before enqueueing new orders from the block.
+
+---
+
+## 6. Stubbed / Deferred Orders (`STUBBED`)
+
+All commands below currently parse, schedule for their default duration, and emit `"<COMMAND>: not implemented"` to entity report and `engine.log` without mutating game state. Preserved design contracts and `[GAP]` references follow:
+
+### `3` `USE`
+- **Signature**: `USE [Skill] [Target] [Mod1] [Mod2]` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G3.5]`)
+- **Preserved Rules**: Execute skill-specific ability (magic, combat capture/duel, stealth theft, `Oratory`/`Intrigue` loyalty effects). Risk modifier `0` (paranoid) .. `10` (suicidal). May trigger combat. Combat-skill `USE` on an individual can capture (`> 1` attempt/turn risks killing).
+
+### `8` `STUDY`
+- **Signature**: `STUDY Skill [Days]` | **Default Stub Duration**: `Days` if `> 0` else `28` days | **Status**: `STUBBED` (`[GAP G6.1]`)
+- **Preserved Rules**: Train `Skill` across `Days` (may span turns via `ActiveOrder`). Requires silver & materials (Cavalry L1 requires stacking directly above `>= Count` Horses and consumes 1 horse/member). See [subroutines.md](subroutines.md#81-skill-study--progression-gap-g61).
+
+### `9` `WORK`
+- **Signature**: `WORK [Skill] [Options]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.3]`)
+- **Preserved Rules**: Earn silver with `Skill`; `Options` = intensity/risk (`0..10`). Disallowed for `Place` entities (Cities/Provinces). `Entertainment` safe (higher group payoff); `Gaming` can gain or lose silver; `Intrigue` blackmail (risky); `Medicine` high pay; `Stealth` larceny (uses whole stack).
+
+### `10` `BUY` & `11` `SELL`
+- **Signatures**: `BUY Thing [From] Offer [Number]` / `SELL Thing [To] Price [Number]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.5]`)
+- **Preserved Rules**: Bid/offer up to `Number` (default `1`) at `Offer`/`Price` silver each against `From`/`To` (`0` = local market). For `SELL`, `Thing` must be stacked under seller. Pending bids/offers clear at End-of-Lune Phase 1. Trade pioneering allowed for unlisted commodities.
+
+### `12` `FOLLOW`
+- **Signature**: `FOLLOW [Entity]` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G3.3]`)
+- **Preserved Rules**: Attempt to mirror `Entity`'s action for one order (best with same ultimate lord, same type, same start location). Exact duration (`28d` vs `1` target order) and target-disappearance semantics are `[GAP G3.3]`.
+
+### `23` `PILLAGE` / `TAX`
+- **Signatures**: `PILLAGE Place [Severity]` / `TAX Place [Severity]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.4]`)
+- **Disambiguation (`LOCKED`)**: Both verbs share numeric ID `23`. By name, `Order.Verb` preserves `"PILLAGE"` or `"TAX"`. For numeric `23`, `resolveVerbForOrder` checks `placeID = (Place != 0 ? Place : Actor.Location)`: if `UltimateLord(placeID) != 0 && UltimateLord(placeID) == UltimateLord(Actor.ID)` -> `"TAX"`, else `"PILLAGE"`.
+- **Preserved Rules**: Extract silver from `Place` at `Severity` `1..10`. `PILLAGE` damages economy/population and triggers `TriggerGarrisons(Actor)`. `TAX` is used by the ruler; high severity damages economy unless countered by governance skills.
+
+### `24` `EXECUTE`
+- **Signature**: `EXECUTE Captive` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G4.5]`)
+- **Preserved Rules**: Execute a captured prisoner entity (`Captive.Unit.CaptiveOf == Actor.ID`).
+
+### `27` `ARMOR`
+- **Signature**: `ARMOR [NewRating]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G3.7]`)
+- **Preserved Rules**: Change armor (`1..9`). Decreasing any amount: `7` days, free. Increasing: `7` days per `+1` level, unit is busy retraining, costs `>=` full monthly maintenance per week (exempt: unsworn PCs). Demons immutable; Undead very expensive. Decreasing `Place.Walls` costs time & silver (`[GAP G3.7]`).
+
+### `28` `TELL`
+- **Signature**: `TELL Entity Value [Number]` | **Default Stub Duration**: `0` days (`0`-day phase) | **Status**: `STUBBED` (`[GAP G3.8]`)
+- **Preserved Rules**: In-turn communication / Heroic Adventure response (`1` = Yes, `0` = No).
