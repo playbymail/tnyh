@@ -55,9 +55,21 @@ type VehicleData struct {
 // ThingData holds fields specific to Thing (goods, horses, artifacts) entities.
 type ThingData struct {
 	CommodityID int  `json:"commodity_id,omitempty"`
+	Count       int  `json:"count,omitempty"`
 	TravelDays  int  `json:"travel_days"`
 	Portable    bool `json:"portable,omitempty"`
 	Silver      int  `json:"silver,omitempty"`
+}
+
+// Quantity returns the effective item count for a Thing (omitted/0 defaults to 1).
+func (t *ThingData) Quantity() int {
+	if t == nil {
+		return 0
+	}
+	if t.Count > 0 {
+		return t.Count
+	}
+	return 1
 }
 
 // EventData holds fields specific to Persistent Event entities.

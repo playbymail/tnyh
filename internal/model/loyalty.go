@@ -2,6 +2,8 @@ package model
 
 const (
 	MaxSubordinates   = 5
+	MaxSkillLevel     = 10
+	CommodityHorse    = 1
 	DefaultNPCLoyalty = 45 // Indifferent
 	DefaultMorale     = 75 // 0..100
 	DesertionMorale   = 20

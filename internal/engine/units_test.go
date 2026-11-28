@@ -192,8 +192,10 @@ Names:
 	if u501.Name != "Unit 501" {
 		t.Fatalf("expected auto-generated name %q, got %q", "Unit 501", u501.Name)
 	}
-	if u501.StackParent != 101 || u501.Unit.Armor != 9 || u501.Silver() != 100 {
-		t.Fatalf("unexpected unit 501 state: parent=%d armor=%d silver=%d", u501.StackParent, u501.Unit.Armor, u501.Silver())
+	// Unit 501 received 100 silver and delegated STUDY 1 28 (Administration L0->L1 costs 21 silver, 100% success).
+	if u501.StackParent != 101 || u501.Unit.Armor != 9 || u501.Silver() != 79 || u501.SkillLevel(model.SkillAdministration) != 1 {
+		t.Fatalf("unexpected unit 501 state: parent=%d armor=%d silver=%d admin=%d",
+			u501.StackParent, u501.Unit.Armor, u501.Silver(), u501.SkillLevel(model.SkillAdministration))
 	}
 
 	// King Loric executed EXPLORE on Day 7, showing his own turn was free.

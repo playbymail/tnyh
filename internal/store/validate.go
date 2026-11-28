@@ -172,6 +172,9 @@ func validateEntityPayload(e *model.Entity) error {
 		if e.Thing == nil {
 			return fmt.Errorf("entity %d (%s): kind=thing missing thing payload", e.ID, e.Name)
 		}
+		if e.Thing.Count < 0 {
+			return fmt.Errorf("entity %d (%s): thing count %d must be >= 0", e.ID, e.Name, e.Thing.Count)
+		}
 	case model.KindEvent:
 		if e.Event == nil {
 			return fmt.Errorf("entity %d (%s): kind=event missing event payload", e.ID, e.Name)

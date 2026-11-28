@@ -72,4 +72,14 @@ func TestValidateState_Invariants(t *testing.T) {
 	if err := ValidateState(s3); err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("expected lord cycle error, got %v", err)
 	}
+
+	// Negative Thing.Count
+	s4 := validBaseState()
+	s4.Entities[105] = &model.Entity{
+		ID: 105, Name: "BadHorses", Kind: model.KindThing, Location: 1,
+		Thing: &model.ThingData{CommodityID: model.CommodityHorse, Count: -1},
+	}
+	if err := ValidateState(s4); err == nil || !strings.Contains(err.Error(), "thing count") {
+		t.Fatalf("expected negative thing count error, got %v", err)
+	}
 }

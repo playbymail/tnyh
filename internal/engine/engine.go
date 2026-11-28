@@ -314,6 +314,8 @@ func (r *Runner) startTimed(e *model.Entity, order model.Order) (int, bool) {
 		return r.startMoveOrAttack(e, order)
 	case model.CmdTake:
 		return r.startTake(e, order)
+	case model.CmdStudy:
+		return r.startStudy(e, order)
 	case model.CmdExplore:
 		return r.startExplore(e)
 	case model.CmdPersuade:
@@ -324,6 +326,8 @@ func (r *Runner) startTimed(e *model.Entity, order model.Order) (int, bool) {
 		return r.startTerrorize(e, order)
 	case model.CmdWait:
 		return r.startWait(e, order)
+	case model.CmdArmor:
+		return r.startArmor(e, order)
 	default:
 		return r.startTimedStub(e, order)
 	}
@@ -337,6 +341,8 @@ func (r *Runner) completeTimed(e *model.Entity, order model.Order, persuades map
 		r.completeMoveOrAttack(e, order)
 	case model.CmdTake:
 		r.completeTake(e, order)
+	case model.CmdStudy:
+		r.completeStudy(e, order)
 	case model.CmdExplore:
 		r.completeExplore(e)
 	case model.CmdPersuade:
@@ -347,6 +353,8 @@ func (r *Runner) completeTimed(e *model.Entity, order model.Order, persuades map
 		r.completeTerrorize(e, order)
 	case model.CmdWait:
 		r.completeWait(e, order)
+	case model.CmdArmor:
+		r.completeArmor(e, order)
 	default:
 		r.completeTimedStub(e, order)
 	}

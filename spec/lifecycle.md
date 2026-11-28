@@ -124,7 +124,7 @@ Repeats up to `MaxZeroDayPasses` (`1000`):
 Run in Step 2 of the day loop when `clock % 7 == 0`:
 1. **Weekly Spotting & Combat Check** (`STUBBED` / `[GAP G4.1, G7.1]`): Logs `"weekly spotting/combat check: not implemented"`. Intended to run spotting and trigger combat between opposing forces occupying the same place.
 2. **Weekly Prisoner Escape Check** (`STUBBED` / `[GAP G4.5]`): Logs `"weekly prisoner escape check: not implemented"`. Intended to roll automatic weekly escape attempts for entities with `CaptiveOf != 0`.
-3. **Weekly Armor Retraining** (`STUBBED` / `[GAP G3.7]`): Intended to charge weekly retraining upkeep during multi-week `ARMOR` upgrades.
+3. **Weekly Armor Retraining** (`LOCKED` via `ARMOR` 7-day steps): Unit armor upgrades execute as sequential `7`-day retraining steps directly in the timed-order loop (see [orders.md](orders.md#27-armor)); `Place.Walls` adjustment remains deferred (`[GAP G3.7]`).
 
 ### 4.4 End-of-Lune Pipeline — Day 28
 

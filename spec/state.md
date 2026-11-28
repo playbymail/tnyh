@@ -12,6 +12,8 @@ This document defines the canonical in-memory and persisted world state, disting
 | `DaysPerLune` | `28` | Days per turn (`4 * DaysPerWeek`) |
 | `LunesPerYear` | `13` | Lunes per calendar year (`364` days) |
 | `MaxSubordinates` | `5` | Max direct living subordinates per non-Thing entity |
+| `MaxSkillLevel` | `10` | Maximum skill proficiency level (`0..10`) |
+| `CommodityHorse` | `1` | Canonical `ThingData.CommodityID` for Horses (`Cavalry` L1 study) |
 | `DefaultNPCLoyalty` | `45` | Initial loyalty for newly formed NPC units (`Indifferent`) |
 | `DefaultMorale` | `75` | Default morale (`0..100`) |
 | `DesertionMorale` | `20` | Morale penalty applied to remaining stack on non-top movement |
@@ -94,7 +96,6 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 - **Undeclared / Deferred Unit State**:
   - `[GAP G7.2]` `Decay / BindingState` for summoned Demons and Necromancy Undead (mentioned in original rules; not yet a struct field).
   - `[GAP G4.1]` Per-Lune combat throttle map (a unit fights a specific enemy at most once per Lune per province via movement).
-  - `[GAP G6.1]` Partial `STUDY` progress across short durations / multi-turn tracking beyond `ActiveOrder`.
 
 #### `VehicleData` (`Kind == "vehicle"`)
 
@@ -110,7 +111,8 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 
 | Field | JSON Key | Type | Domain / Default | Status | Notes |
 |---|---|---|---|---|---|
-| `CommodityID` | `commodity_id` | `int` | `>= 0` | `LOCKED` | Links trade goods to `MarketEntry.CommodityID` |
+| `CommodityID` | `commodity_id` | `int` | `>= 0` | `LOCKED` | Links trade goods to `MarketEntry.CommodityID` (`1` = `CommodityHorse`) |
+| `Count` | `count` | `int` | `>= 0` (omitted/`0` treated as `1` via `Quantity()`) | `LOCKED` | Stackable quantity of items (e.g., herd size for Horse Things) |
 | `TravelDays` | `travel_days` | `int` | `>= 0` (`28` trade goods, `0` portable gear) | `LOCKED` | Hauling speed contribution when stacked |
 | `Portable` | `portable` | `bool` | `false` | `LOCKED` | If `true`, contributes `0` travel days |
 | `Silver` | `silver` | `int` | `>= 0` | `LOCKED` | Silver carried/contained |
@@ -187,7 +189,7 @@ Enforced on load and before save by `store.ValidateState(state)`:
    - `KindPlace` -> `Place != nil`; all exits have `Direction > 0`, unique per Place, and valid `KindPlace` `DestID`.
    - `KindUnit` -> `Unit != nil`; `Count >= 1` if `!Dead`; `Armor >= 1`.
    - `KindVehicle` -> `Vehicle != nil`; `TravelDays > 0`.
-   - `KindThing` -> `Thing != nil`.
+   - `KindThing` -> `Thing != nil`; `Thing.Count >= 0`.
    - `KindEvent` -> `Event != nil`.
 5. **Locations**: Every living non-Place entity has `Location` pointing to an existing `KindPlace`.
 6. **Control Tree**:

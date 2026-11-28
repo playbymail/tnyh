@@ -21,7 +21,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | `4` | `TAKE` | Timed | `7d` | `LOCKED` |
 | `5` | `DROP` | `0`-day | `0d` | `LOCKED` |
 | `6` | `JOIN` | `0`-day | `0d` | `LOCKED` |
-| `8` | `STUDY` | Timed | `p1` if `> 0` else `28d` | `STUBBED` |
+| `8` | `STUDY` | Timed | `p1` if `> 0` else `28d` | `LOCKED` |
 | `9` | `WORK` | Timed | `7d` | `STUBBED` |
 | `10` | `BUY` | Timed | `7d` | `STUBBED` |
 | `11` | `SELL` | Timed | `7d` | `STUBBED` |
@@ -37,7 +37,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | `24` | `EXECUTE` | Timed | `28d` | `STUBBED` |
 | `25` | `TERRORIZE` | Timed | `7d` | `LOCKED` |
 | `26` | `WAIT` | Timed | `p0` if `> 0` else `7d` | `LOCKED` |
-| `27` | `ARMOR` | Timed | `7d` (varies) | `STUBBED` |
+| `27` | `ARMOR` | Timed | `7d` (per step if raising) | `LOCKED` (`Place.Walls` `[GAP G3.7]`) |
 | `28` | `TELL` | `0`-day | `0d` (varies) | `STUBBED` |
 | `29` | `GARRISON` | `0`-day | `0d` | `LOCKED` |
 | — | `CANCEL` | Ingestion | Meta | `LOCKED` |
@@ -278,6 +278,47 @@ Unused IDs: `7`, `13`, `17`, `22`.
     - `place.Place.Population = max(0, place.Place.Population - recruited)`
 - **Reports**: Logs recruitment start, completion summary to `Actor`, and telemetry to `engine.log`.
 
+### `8` `STUDY`
+- **Signature**: `STUDY Skill [Days]` | **Duration**: `Days` if `Days > 0` else `28` days | **Status**: `LOCKED`
+- **Intent**: Train `Skill` across `Days` (may span turns via `ActiveOrder`) to attempt a `+1` proficiency increase (up to `MaxSkillLevel = 10`).
+- **Start Preconditions**:
+  - `Actor.Kind == KindUnit`, `Actor.Unit != nil`, `!Actor.Unit.IsIllusion`.
+  - `Skill` is valid (`Skill.IsValid()`).
+  - `Days >= 0` (if `0`, defaults to `28`).
+  - `curr = Actor.SkillLevel(Skill) < MaxSkillLevel (10)`.
+  - `cost = StudyCost(Skill, curr, Actor.Unit.Count, dur)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)); `Actor.Silver() >= cost`.
+  - **Cavalry L0 -> L1 Prerequisite**: If `Skill == SkillCavalry (3) && curr == 0`, direct stack children (`StackChildren(Actor.ID)`) must provide at least `Actor.Unit.Count` horses (`KindThing` with `CommodityID == CommodityHorse (1)` or living `KindUnit` with `Species == SpeciesHorse (1)`).
+- **Start State Mutations**:
+  - `Actor.AddSilver(-cost)`.
+  - If `Skill == SkillCavalry && curr == 0`: consume `Actor.Unit.Count` horses from qualifying direct stack children in ascending `EntityID` order (splicing any children under consumed entities up to `Actor.ID` and transferring any carried silver to `Actor`).
+- **Completion Preconditions & Mutations**:
+  - Re-verify `Actor.Kind == KindUnit`, `Actor.Unit != nil`, `!Actor.Unit.IsIllusion`, `Skill.IsValid()`, and `curr = Actor.SkillLevel(Skill) < MaxSkillLevel`.
+  - Compute `p = StudySuccessChance(curr, dur)`.
+  - Succeed iff `p >= 1.0` or (`p > 0` and `Runner.rng.Float64() < p`).
+  - On success: `Actor.Unit.Skills[Skill] = curr + 1`.
+- **Reports**: Logs study start (cost and horse consumption if applicable) to `Actor`, and completion outcome (new level or failure) to `Actor` and `engine.log`.
+
+### `27` `ARMOR`
+- **Signature**: `ARMOR NewRating` | **Duration**: `7` days (decreasing) or `7` days per `+1` level step (increasing) | **Status**: `LOCKED` (`Place.Walls` deferred `[GAP G3.7]`)
+- **Intent**: Adjust a unit's `Armor` rating (`1..9`) down in one free week or up one level per week of paid retraining.
+- **Start Preconditions**:
+  - `Actor.Kind == KindUnit`, `Actor.Unit != nil` (`KindPlace` rejected until Place treasury/economy exists `[GAP G3.7]`).
+  - `!Actor.Unit.IsIllusion`.
+  - `Actor.Unit.Species != SpeciesDemon (3)` (Demon armor is immutable).
+  - `1 <= NewRating <= 9`.
+  - If `NewRating == Actor.Unit.Armor`: logs no-op and returns without consuming time.
+  - If `NewRating > Actor.Unit.Armor`: `stepCost = ArmorRetrainWeekCost(Actor)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)); `Actor.Silver() >= stepCost` (unsworn PCs `IsPlayer && Lord == 0` pay `0`; `SpeciesUndead` pays `5x`).
+- **Start State Mutations**:
+  - If `NewRating > Actor.Unit.Armor && stepCost > 0`: `Actor.AddSilver(-stepCost)`.
+  - Schedules a `7`-day timed order.
+- **Completion State Mutations**:
+  - Re-verify `Actor.Kind == KindUnit && Actor.Unit != nil && !Actor.Unit.IsIllusion && Actor.Unit.Species != SpeciesDemon`.
+  - If `NewRating < Actor.Unit.Armor`: `Actor.Unit.Armor = NewRating`.
+  - If `NewRating > Actor.Unit.Armor`:
+    - `Actor.Unit.Armor += 1`.
+    - If `Actor.Unit.Armor < NewRating`: prepend the same `ARMOR NewRating` order to the front of `Actor.PendingOrders` so the next `7`-day retraining step begins immediately (or on Day 0 of the next turn if completed on Day 28). Partial armor progress is preserved if silver runs out on a subsequent step or if `CANCEL`ed.
+- **Reports**: Logs start/step cost, completion/step gain (and continuation if still below target) to `Actor` and `engine.log`.
+
 ---
 
 ## 5. Exploration & Meta Directives
@@ -303,10 +344,6 @@ All commands below currently parse, schedule for their default duration, and emi
 - **Signature**: `USE [Skill] [Target] [Mod1] [Mod2]` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G3.5]`)
 - **Preserved Rules**: Execute skill-specific ability (magic, combat capture/duel, stealth theft, `Oratory`/`Intrigue` loyalty effects). Risk modifier `0` (paranoid) .. `10` (suicidal). May trigger combat. Combat-skill `USE` on an individual can capture (`> 1` attempt/turn risks killing).
 
-### `8` `STUDY`
-- **Signature**: `STUDY Skill [Days]` | **Default Stub Duration**: `Days` if `> 0` else `28` days | **Status**: `STUBBED` (`[GAP G6.1]`)
-- **Preserved Rules**: Train `Skill` across `Days` (may span turns via `ActiveOrder`). Requires silver & materials (Cavalry L1 requires stacking directly above `>= Count` Horses and consumes 1 horse/member). See [subroutines.md](subroutines.md#81-skill-study--progression-gap-g61).
-
 ### `9` `WORK`
 - **Signature**: `WORK [Skill] [Options]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.3]`)
 - **Preserved Rules**: Earn silver with `Skill`; `Options` = intensity/risk (`0..10`). Disallowed for `Place` entities (Cities/Provinces). `Entertainment` safe (higher group payoff); `Gaming` can gain or lose silver; `Intrigue` blackmail (risky); `Medicine` high pay; `Stealth` larceny (uses whole stack).
@@ -327,10 +364,6 @@ All commands below currently parse, schedule for their default duration, and emi
 ### `24` `EXECUTE`
 - **Signature**: `EXECUTE Captive` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G4.5]`)
 - **Preserved Rules**: Execute a captured prisoner entity (`Captive.Unit.CaptiveOf == Actor.ID`).
-
-### `27` `ARMOR`
-- **Signature**: `ARMOR [NewRating]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G3.7]`)
-- **Preserved Rules**: Change armor (`1..9`). Decreasing any amount: `7` days, free. Increasing: `7` days per `+1` level, unit is busy retraining, costs `>=` full monthly maintenance per week (exempt: unsworn PCs). Demons immutable; Undead very expensive. Decreasing `Place.Walls` costs time & silver (`[GAP G3.7]`).
 
 ### `28` `TELL`
 - **Signature**: `TELL Entity Value [Number]` | **Default Stub Duration**: `0` days (`0`-day phase) | **Status**: `STUBBED` (`[GAP G3.8]`)

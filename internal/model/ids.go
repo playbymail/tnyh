@@ -261,3 +261,48 @@ func (s SkillID) IsCombat() bool {
 func (s SkillID) IsMagic() bool {
 	return s >= SkillMagicResistance && s <= SkillNecromancy
 }
+
+// MagicCostRank returns 1..10 along the magic cost ordering (spec/registries.md §7.2), or 0 if non-magic.
+func (s SkillID) MagicCostRank() int {
+	switch s {
+	case SkillMagicResistance:
+		return 1
+	case SkillFireMagic:
+		return 2
+	case SkillEarthMagic:
+		return 3
+	case SkillAirMagic:
+		return 4
+	case SkillWaterMagic:
+		return 5
+	case SkillScrying:
+		return 6
+	case SkillNecromancy:
+		return 7
+	case SkillGatecraft:
+		return 8
+	case SkillIllusions:
+		return 9
+	case SkillSummoning:
+		return 10
+	default:
+		return 0
+	}
+}
+
+// NonMagicCostRank returns 1..25 scaling with skill ID within non-magic groupings (spec/subroutines.md §8.1), or 0 if invalid/magic.
+func (s SkillID) NonMagicCostRank() int {
+	if !s.IsValid() || s.IsMagic() {
+		return 0
+	}
+	switch {
+	case s >= 1 && s <= 25:
+		return int(s)
+	case s >= SkillScribe && s <= SkillHerbalist:
+		return int(s) - 40 // 10..12
+	case s == SkillSwimming:
+		return 10
+	default:
+		return 10
+	}
+}

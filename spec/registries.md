@@ -159,7 +159,7 @@ Authoritative ID tables and consolidated index of unspecified `[GAP]` items.
 
 - `[GAP G3.4]` Source order examples reference `Engineering [57]`, which is absent from the official skill table.
 
-### 7.2 Magic Cost Ordering (`[GAP G6.1, G6.2]`)
+### 7.2 Magic Cost Ordering (`LOCKED` for `STUDY` / `[GAP G6.2]` for monthly upkeep)
 Cheapest to most expensive (for both `STUDY` and monthly upkeep):
 `1. Magic Resistance` -> `2. Fire` -> `3. Earth` -> `4. Air` -> `5. Water` -> `6. Scrying` -> `7. Necromancy` -> `8. Gatecraft` -> `9. Illusions` -> `10. Summoning`.
 
@@ -179,7 +179,7 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G3.3` | `FOLLOW` duration (`28d` vs 1 target order) & edge cases | [orders.md](orders.md#12-follow) |
 | `G3.4` | `18. Shipbuilding`, `25. Fishing`, and `57. Engineering` | [registries.md](registries.md#71-skill-table-locked-ids-effect-formulas-gap-g34-g35-g61-g63-g64-g72) |
 | `G3.5` | `USE` per-skill dispatch table (params, costs, risks, effects) | [orders.md](orders.md#3-use) |
-| `G3.7` | `ARMOR` costs/timing for `Place.Walls` & weekly retraining | [orders.md](orders.md#27-armor), [lifecycle.md](lifecycle.md#43-weekly-hooks--days-7-14-21-28-stubbed) |
+| `G3.7` | `ARMOR` on `Place.Walls` (cost/timing once Place treasury exists) | [orders.md](orders.md#27-armor) |
 | `G3.8` | `TELL` protocol & Heroic Adventure interaction | [orders.md](orders.md#28-tell) |
 | `G4.1` | Land & naval combat formulas + per-Lune combat throttle state | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [state.md](state.md#unitdata-kind--unit) |
 | `G4.2` | Duels & assassination (isolating target from stack) | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
@@ -187,7 +187,6 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G4.4` | Booty split between victor and local peasants | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
 | `G4.5` | Capture probability, multi-attack lethality, weekly escape, `EXECUTE` | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [orders.md](orders.md#24-execute) |
 | `G4.6` | Wound tracking, natural/`Medicine` healing, drowning checks | [state.md](state.md#unitdata-kind--unit), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
-| `G6.1` | `STUDY` exact costs, proration & partial progress | [subroutines.md](subroutines.md#81-skill-study--progression-gap-g61), [orders.md](orders.md#8-study) |
 | `G6.2` | Monthly upkeep, downward stack flow & mercenary contracts | [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
 | `G6.3` | `WORK` income & risk formulas | [orders.md](orders.md#9-work) |
 | `G6.4` | `PILLAGE` / `TAX` revenue, economy damage & governance counters | [orders.md](orders.md#23-pillage--tax) |

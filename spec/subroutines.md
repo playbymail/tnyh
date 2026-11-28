@@ -160,17 +160,37 @@ Invoked when `actor` executes `TERRORIZE` (and intended for `PILLAGE` once imple
 
 ---
 
-## 8. Deferred Subsystem Rules (Magic, Skills & Economy)
+## 8. Training, Maintenance & Deferred Subsystems
 
-Preserved mechanical rules from source specification for future implementation:
+### 8.1 Skill Study & Maintenance Costs (`LOCKED`)
 
-### 8.1 Skill Study & Progression (`[GAP G6.1]`)
-- Proficiency range: `0..10`; new tier every 3 levels (Combat: `1` Green, `2` Trained, `3` Veteran, `4` Elite, `>6` Heroic; Magic: `3` Apprentice complete, `6–7` Mastery).
-- 28-day study success probability: `P(level + 1) <= max(0, 1.0 - 0.10 * current_level)` (`0->1` ~100%, `9->10` <= 10%, hard cap `10`); prorated downward for shorter durations.
-- Study costs per figure (scale up with skill ID within each grouping):
-  - Non-magic: `< 50` silver to reach L1 (includes tools/weapons); `< 5` silver/additional week (also cited as `10..100` silver/month/figure).
-  - Magic: up to `1,000` silver to reach L1; up to `50` silver/additional week.
-- **Cavalry L1 Prerequisite**: Must be stacked **immediately above** a Horse `Thing` with `>= Count` horses; consumes 1 horse per member.
+- **Proficiency Range**: `0..10` (`MaxSkillLevel = 10`). Tier labels: Combat (`1` Green, `2` Trained, `3` Veteran, `4` Elite, `>6` Heroic); Magic (`3` Apprentice complete, `6–7` Mastery).
+- **Skill Cost Ranks**:
+  - `MagicCostRank(skill)` (`1..10`): `Magic Resistance (1)` -> `Fire (2)` -> `Earth (3)` -> `Air (4)` -> `Water (5)` -> `Scrying (6)` -> `Necromancy (7)` -> `Gatecraft (8)` -> `Illusions (9)` -> `Summoning (10)`.
+  - `NonMagicCostRank(skill)` (`1..25`): `int(skill)` for `1..25`; `int(skill) - 40` for `50..52` (`10..12`); `10` for `65` (`Swimming`).
+- **`StudyCost(skill, currentLevel, count, days) -> int`**:
+  - Returns `0` if `!skill.IsValid() || count <= 0 || days <= 0`.
+  - **L0 -> L1 (`currentLevel <= 0`)**:
+    - `base28 = 100 * MagicCostRank(skill)` (`100..1000`) if `skill.IsMagic()`, else `20 + NonMagicCostRank(skill)` (`21..45`).
+    - Return `max(1, (base28 * count * days) / 28)` (prorated by `days / 28`, scaled by `count`).
+  - **L1+ (`currentLevel >= 1`)**:
+    - `weekly = 5 * MagicCostRank(skill)` (`5..50`) if `skill.IsMagic()`, else `2 + NonMagicCostRank(skill) / 9` (`2..4`).
+    - `weeks = (days + 6) / 7` (`ceil(days / 7)`).
+    - Return `weekly * weeks * count`.
+- **`StudySuccessChance(currentLevel, days) -> float64`**:
+  - `0.0` if `currentLevel >= 10 || days <= 0`.
+  - Else `clamp((1.0 - 0.10 * currentLevel) * (days / 28.0), 0.0, 1.0)` (`0->1` over `28d` = `1.0`; `9->10` over `28d` = `0.10`; shorter/longer durations scale linearly).
+- **Cavalry L0 -> L1 Horse Prerequisite**:
+  - Requires `>= Actor.Unit.Count` total horses across direct stack children (`StackChildren(Actor.ID)` in ascending `EntityID` order), accepting both `KindThing` (`Thing.CommodityID == CommodityHorse (1)`, quantity `Thing.Quantity()`) and living `KindUnit` (`Unit.Species == SpeciesHorse (1)`, quantity `Unit.Count`).
+  - Consumes `Actor.Unit.Count` horses upfront at `STUDY` start; if a child entity is fully consumed, any silver it holds transfers to `Actor`, its `StackChildren` splice up to `Actor.ID`, and the entity is deleted (`KindThing`) or marked `Dead = true, Count = 0, StackParent = 0` (`KindUnit`).
+- **`MonthlyMaintenanceCost(entity) -> int`** (used by `ARMOR` weekly retraining; basis for End-of-Lune Phase 2 upkeep):
+  - `0` if non-`Unit` or `Count <= 0`.
+  - `armor = max(1, Unit.Armor)`.
+  - `perFigure = armor + sum(level * armor for non-magic skills with level > 0) + sum(5 * level * armor for magic skills with level > 0)`.
+  - Return `perFigure * Unit.Count`.
+- **`ArmorRetrainWeekCost(entity) -> int`**:
+  - `0` if unsworn player character (`IsPlayer() && Lord == 0`).
+  - Else `MonthlyMaintenanceCost(entity)` (`* 5` if `Species == SpeciesUndead`).
 
 ### 8.2 Special Magic Units (`[GAP G7.2]`)
 - **Illusions (`IsIllusion`)**: Have a `Lord` and accept orders. `MOVE` always works. Orders requiring real power (combat, skill `USE`, selling) evaporate the illusion (except high-level near-real illusions). Can represent Units or Things, or conceal real forces. Cannot `RECRUIT` (`LOCKED`).
