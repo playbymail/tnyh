@@ -1,7 +1,8 @@
 # T'Nyc (`tnyh`) Engine Reference Manual
 
 > **Authoritative technical specification for coding agents implementing and maintaining the `tnyh` engine.**
-> Distilled from `~/docs/tnyc/rules.md` (Rules v0.1.11) and locked engine decisions. Not intended as a player guide.
+> Distilled from `docs/tnyc/rules.md` (Rules v0.1.11) and locked engine decisions.
+> Not intended as a player guide.
 
 ---
 
@@ -26,19 +27,34 @@ Read only the file(s) needed for your task:
 
 Every state attribute, subroutine, order, and phase carries an explicit implementation status:
 
-- **`LOCKED`**: Concrete mechanics finalized and implemented (or ready for exact implementation). Code must match the contract exactly.
-- **`STUBBED`**: Scheduled/parsed by the engine with deterministic placeholder behavior (emits `"not implemented"` or bypasses complex math) while preserving turn-loop invariants.
-- **`GAP`**: Unspecified in source rules (`TNYC.txt`) and not yet locked. Do **not** invent silent behavior; surface as a design decision before implementing.
+- **`LOCKED`**:
+  Concrete mechanics finalized and implemented (or ready for exact implementation).
+  Code must match the contract exactly.
+- **`STUBBED`**:
+  Scheduled/parsed by the engine with deterministic placeholder behavior (emits `"not implemented"` or bypasses complex math) while preserving turn-loop invariants.
+- **`GAP`**:
+  Unspecified in source rules (`docs/tnyc/rules.md`) and not yet locked.
+  Do **not** invent silent behavior; surface as a design decision before implementing.
 
 ### Domain Mental Model (Why Key Rules Exist)
 
-- **Unified Entity Model**: Characters, troop units, places (provinces/cities/castles), vehicles (ships), things (goods/horses/artifacts), and persistent events are all `Entity` records sharing one ID space. Places can have lords, hold subordinates, and receive orders; Things cannot act independently except `0`-day `JOIN`/`DROP`.
-- **Indivisible Entities**: Entities are never split (a 20-soldier unit cannot divide into two 10-soldier units).
+- **Unified Entity Model**:
+  Characters, troop units, places (provinces/cities/castles), vehicles (ships), things (goods/horses/artifacts), and persistent events are all `Entity` records sharing one ID space.
+  Places can have lords, hold subordinates, and receive orders; Things cannot act independently except `0`-day `JOIN`/`DROP`.
+- **Indivisible Entities**:
+  Entities are never split (a 20-soldier unit cannot divide into two 10-soldier units).
 - **Two Independent Trees**:
-  1. **Control Tree (`Entity.Lord`)**: Telepathy/allegiance hierarchy (max 5 direct subordinates per non-Thing entity). Governs order authorization, reporting scope, loyalty, and inherited attitudes.
-  2. **Stack Tree (`Entity.StackParent`)**: Physical vertical grouping in the same `Place`. Governs joint movement, combat participation, downward upkeep flow, and carrying Things.
-- **Deterministic Discrete-Event Turn**: One turn = 1 Lune = 28 days. Zero-day orders run round-robin to quiescence; timed orders complete on exact event days with ascending `EntityID` tie-breaking. Failed orders never abort subsequent queued orders.
-- **Limited Information**: Original T'Nyc intentionally hides exact formulas and entity attributes behind spotting/skill checks; MVP currently uses a full-place spotting bypass (`STUBBED`).
+  1. **Control Tree (`Entity.Lord`)**:
+     Telepathy/allegiance hierarchy (max 5 direct subordinates per non-Thing entity).
+     Governs order authorization, reporting scope, loyalty, and inherited attitudes.
+  2. **Stack Tree (`Entity.StackParent`)**:
+     Physical vertical grouping in the same `Place`.
+     Governs joint movement, combat participation, downward upkeep flow, and carrying Things.
+- **Deterministic Discrete-Event Turn**:
+  One turn = 1 Lune = 28 days. Zero-day orders run round-robin to quiescence; timed orders complete on exact event days with ascending `EntityID` tie-breaking.
+  Failed orders never abort subsequent queued orders.
+- **Limited Information**:
+  Original T'Nyc intentionally hides exact formulas and entity attributes behind spotting/skill checks; MVP currently uses a full-place spotting bypass (`STUBBED`).
 
 ### Notation
 
