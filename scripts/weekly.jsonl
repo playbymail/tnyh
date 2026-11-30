@@ -1,0 +1,67 @@
+# The weekly combat check (spec/lifecycle.md §4.3) and spotting (spec/subroutines.md §7).
+# Spot chances are clamped to 5%..95%, so a roll's result is luck. This script checks each roll's computed chance
+# in the engine log, and uses stacks with no concealment (always seen) for everything that must be certain.
+# Every fighter at Field wears armor 9, which no hit can kill, so each weekly battle ends "defender held" at 0 losses.
+{"do":"world","seed":20,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Field","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":3,"name":"Woods","kind":"place","place":{"terrain":3,"population":500}}}
+
+// Field. Ada is Hostile toward Bel only; her Guard inherits that, and is even Hostile toward Ada herself. Bel's stack is Bel with 5 retainers.
+// Dov is Hostile toward Cleo only. Cleo and Eli are Neutral toward everyone.
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"attitudes":{"201":3},"unit":{"count":1,"armor":9,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":102,"name":"Ada's Guard","kind":"unit","location":2,"lord":101,"loyalty":70,"attitudes":{"101":3},"unit":{"count":5,"armor":9,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":9,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Retainers","kind":"unit","location":2,"lord":201,"loyalty":70,"stack_parent_id":201,"unit":{"count":5,"armor":9,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":301,"name":"Cleo","kind":"unit","location":2,"unit":{"count":1,"armor":9,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":401,"name":"Dov","kind":"unit","location":2,"attitudes":{"301":3},"unit":{"count":1,"armor":9,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":501,"name":"Eli","kind":"unit","location":2,"unit":{"count":1,"armor":9,"silver":5000,"morale":75,"is_player":true}}}
+
+// Woods. Ada's observers: Tracker (Tracking 6, detect 6), Seer (Scrying 3 x 1.5 = 4.5), Dullard (0).
+{"do":"entity","entity":{"id":103,"name":"Tracker","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"skills":{"21":6}}}}
+{"do":"entity","entity":{"id":104,"name":"Seer","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"skills":{"37":3}}}}
+{"do":"entity","entity":{"id":105,"name":"Dullard","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":5000,"morale":75}}}
+// Fay's hiders. Concealment = best skill x weight - 0.5 x log2(figures):
+// Shadow 10 x 1.0 - 0.5 x 2 = 9; Mirage 4 x 1.5 - 0 = 6; Lurker 1 x 1.0 - 0 = 1;
+// Spies 6 x 0.5 - 0.5 x 6 = 0, so always seen, but Intrigue 6 hides their colors from anyone detecting less than 6.
+{"do":"entity","entity":{"id":701,"name":"Fay","kind":"unit","location":3,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":702,"name":"Shadow","kind":"unit","location":3,"lord":701,"loyalty":70,"unit":{"count":4,"armor":1,"silver":5000,"morale":75,"skills":{"19":10}}}}
+{"do":"entity","entity":{"id":703,"name":"Mirage","kind":"unit","location":3,"lord":701,"loyalty":70,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"skills":{"39":4}}}}
+{"do":"entity","entity":{"id":704,"name":"Spies","kind":"unit","location":3,"lord":701,"loyalty":70,"unit":{"count":64,"armor":1,"silver":5000,"morale":75,"skills":{"9":6}}}}
+{"do":"entity","entity":{"id":705,"name":"Lurker","kind":"unit","location":3,"lord":701,"loyalty":70,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"skills":{"19":1}}}}
+{"do":"run"}
+
+// --- Weekly combat at Field, all on day 7 ---
+// Ada attacks Bel's stack (1 vs 6 figures); nobody can be killed, so the defender holds.
+{"do":"assert_report","player":101,"contains":"101: Day 7: Battle at Field [2] (Steppe): attacking Bel [201] (1 vs 6 figures)"}
+{"do":"assert_report","player":101,"contains":"101: Day 7: Battle outcome at Field [2]: defender held (attacker lost 0/1 figures, defender lost 0/6 figures)"}
+// Each stack root pairs off separately: the Guard, unstacked, inherits Ada's hostility toward Bel and fights too.
+{"do":"assert_report","player":101,"contains":"102: Day 7: Battle at Field [2] (Steppe): attacking Bel [201] (5 vs 6 figures)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Battle at Field [2] (Steppe): defending against Ada [101] (6 vs 1 figures)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Battle at Field [2] (Steppe): defending against Ada's Guard [102] (6 vs 5 figures)"}
+// Ada and her Guard are one faction, so they never fight each other, whatever their attitudes.
+{"do":"assert_report","player":101,"lacks":"attacking Ada"}
+// Cleo (the lower ID) is Neutral, so the check falls to Dov, who is Hostile toward her.
+{"do":"assert_report","player":401,"contains":"401: Day 7: Battle at Field [2] (Steppe): attacking Cleo [301] (1 vs 1 figures)"}
+// Neutral stacks never start a battle.
+{"do":"assert_report","player":301,"lacks":"attacking"}
+{"do":"assert_report","player":501,"lacks":"Battle at"}
+// Two stacks fight at most once per Lune in a place: no rematch on days 14, 21, or 28.
+{"do":"assert_report","player":201,"lacks":"Day 14: Battle"}
+{"do":"assert_report","player":201,"lacks":"Day 28: Battle"}
+{"do":"assert_entity","id":202,"count":5}
+
+// --- Spotting in the Woods, rolled for the End-of-Lune observation ---
+// chance = clamp(0.5 + 0.1 x (detect - conceal), 0.05, 0.95).
+{"do":"assert_report","engine_log":true,"contains":"Day 28: spot 103 -> 702 (detect 6.00 vs conceal 9.00, chance 0.20)"}
+{"do":"assert_report","engine_log":true,"contains":"Day 28: spot 103 -> 703 (detect 6.00 vs conceal 6.00, chance 0.50)"}
+{"do":"assert_report","engine_log":true,"contains":"Day 28: spot 103 -> 705 (detect 6.00 vs conceal 1.00, chance 0.95)"}
+{"do":"assert_report","engine_log":true,"contains":"Day 28: spot 104 -> 702 (detect 4.50 vs conceal 9.00, chance 0.05)"}
+{"do":"assert_report","engine_log":true,"contains":"Day 28: spot 105 -> 703 (detect 0.00 vs conceal 6.00, chance 0.05)"}
+// No roll for stacks without concealment, or for one's own faction.
+{"do":"assert_report","engine_log":true,"lacks":"-> 704 ("}
+{"do":"assert_report","engine_log":true,"lacks":"spot 701 ->"}
+{"do":"assert_report","player":701,"contains":"701:     Sees Shadow [702] (4 Human, armor 1, wearing the colors of 701)"}
+// The Spies are always seen; only an observer detecting at least their Stealth + Intrigue (6) sees their colors.
+{"do":"assert_report","player":101,"contains":"103:     Sees Spies [704] (64 Human, armor 1, wearing the colors of 701)"}
+{"do":"assert_report","player":101,"contains":"104:     Sees Spies [704] (64 Human, armor 1)"}
+{"do":"assert_report","player":101,"contains":"105:     Sees Spies [704] (64 Human, armor 1)"}

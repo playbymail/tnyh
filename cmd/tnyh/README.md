@@ -65,4 +65,5 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/study.jsonl`: `STUDY` costs, durations that make success certain, study carried across turns, the Cavalry horse rule, and failures.
 - `scripts/armor.jsonl`: `ARMOR` free decreases, weekly paid steps up (free for unsworn player characters, 5x for Undead), kept partial progress, and failures.
 - `scripts/work.jsonl`: `WORK` earnings by skill class and place wealth, using only the cases with no risk roll, and failures.
+- `scripts/weekly.jsonl`: the weekly combat check (who attacks whom, factions, Neutral stacks, the once-per-Lune limit) and spotting (each roll's chance, no-roll cases, and hidden colors), with outcomes made certain by unkillable fighters and zero concealment.
 - `scripts/taxes.jsonl`: `TAX`, `PILLAGE` (including numeric `23` and the force cap), peasant loot, and End-of-Lune recovery, with every number worked from the spec.
