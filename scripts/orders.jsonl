@@ -1,0 +1,59 @@
+# Orders across turns (spec/lifecycle.md §3-4.2, spec/orders.md §5): timed orders carried into the next turn,
+# leftover queued orders, CANCEL, appending to a carried queue, misplaced CANCEL, and orders for another player's units.
+# Orders start only before day 28; a timed order still running at day 28 keeps its remaining days.
+{"do":"world","seed":18,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Camp","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":102,"name":"Sitter","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Watcher","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":104,"name":"Sleeper","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Planner","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Fumbler","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+
+// Turn 0.
+// Sitter: wait 20 ends on day 20; wait 10 starts then and has 2 days left at day 28.
+// Watcher: five holds; four fit in the Lune (days 7, 14, 21, 28) and the fifth stays queued.
+// Sleeper: wait 56 has 28 days left. Planner: wait 30 has 2 left, with a hold queued behind it.
+// Fumbler: wait 40 has 12 left. Ada also tries to order Bel, who is not hers.
+{"do":"orders","player":101,"lines":["Entity 102, Sitter","Orders: 2","wait 20","wait 10","","Entity 103, Watcher","Orders: 5","hold","hold","hold","hold","hold","","Entity 104, Sleeper","Orders: 1","wait 56","","Entity 105, Planner","Orders: 2","wait 30","hold","","Entity 106, Fumbler","Orders: 1","wait 40","","Entity 201, Bel","Orders: 1","hold"]}
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"Order rejected: you do not control Bel [201]"}
+{"do":"assert_report","player":101,"contains":"102: Day 20: Finished waiting (20 days)"}
+{"do":"assert_entity","id":102,"active_order":"WAIT","active_days_left":2,"pending_orders":0}
+{"do":"assert_report","player":101,"contains":"103: Day 28: Held position in place 2"}
+{"do":"assert_entity","id":103,"active_order":"","pending_orders":1}
+{"do":"assert_entity","id":104,"active_order":"WAIT","active_days_left":28}
+{"do":"assert_entity","id":105,"active_order":"WAIT","active_days_left":2,"pending_orders":1}
+{"do":"assert_entity","id":106,"active_order":"WAIT","active_days_left":12}
+
+// Turn 1.
+// Sleeper cancels its long wait and holds instead. Planner appends a wait 3 behind its carried hold.
+// Fumbler puts CANCEL after an order, so it is ignored with a warning and the hold queues behind the wait.
+{"do":"orders","player":101,"lines":["Entity 104, Sleeper","Orders: 1","cancel","hold","","Entity 105, Planner","Orders: 1","wait 3","","Entity 106, Fumbler","Orders: 1","hold","cancel"]}
+{"do":"assert_entity","id":106,"active_order":"WAIT","active_days_left":12,"comment":"orders are only queued here; nothing changes until the run"}
+{"do":"run"}
+{"do":"assert_meta","turn":2,"lune":3}
+{"do":"assert_report","player":101,"contains":"102: Day 2: Finished waiting (10 days)"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: Held position in place 2"}
+{"do":"assert_entity","id":103,"pending_orders":0,"active_order":""}
+{"do":"assert_report","player":101,"contains":"104: Day 0: Canceled prior pending orders"}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Held position in place 2"}
+{"do":"assert_report","player":101,"lacks":"Finished waiting (56 days)"}
+// Planner: the carried wait ends on day 2, the carried hold on day 9, then the new wait 3 on day 12.
+{"do":"assert_report","player":101,"contains":"105: Day 2: Finished waiting (30 days)"}
+{"do":"assert_report","player":101,"contains":"105: Day 9: Held position in place 2"}
+{"do":"assert_report","player":101,"contains":"105: Day 12: Finished waiting (3 days)"}
+{"do":"assert_report","player":101,"contains":"CANCEL ignored (must appear before orders)"}
+{"do":"assert_report","player":101,"contains":"106: Day 12: Finished waiting (40 days)"}
+{"do":"assert_report","player":101,"contains":"106: Day 19: Held position in place 2"}
+
+// Turn 2: a CANCEL block with no new orders just clears a unit's queue.
+{"do":"orders","player":101,"lines":["Entity 103, Watcher","Orders: 5","hold","hold","hold","hold","hold"]}
+{"do":"run"}
+{"do":"assert_entity","id":103,"pending_orders":1}
+{"do":"orders","player":101,"lines":["Entity 103, Watcher","Orders: 0","cancel"]}
+{"do":"run"}
+{"do":"assert_entity","id":103,"pending_orders":0,"active_order":""}
+{"do":"assert_report","player":101,"contains":"103: Day 0: Canceled prior pending orders"}
+{"do":"assert_report","player":101,"lacks":"103: Day 7: Held"}

@@ -29,7 +29,7 @@ Unknown JSON members are rejected on every command, including inside `entity` an
 | `show` | `id` | Prints the entity as `entity`. |
 | `save` | `dir` | Writes the world to `<dir>/turn-NNNN`, and the last run's reports into the turn it processed. |
 | `assert_meta` | any of `turn`, `year`, `lune` | `turn` is the next turn to run. |
-| `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `default_attitude`, `attitudes` (entity ID → attitude; 0 is unset), `garrison`, `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
+| `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `default_attitude`, `attitudes` (entity ID → attitude; 0 is unset), `garrison`, `pending_orders` (queued order count), `active_order` (verb of the order in progress, `""` for none), `active_days_left`, `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
 | `assert_place` | `id`, plus any of `lord`, `loyalty`, `population`, `walls`, `damage`, `peasant_silver`, `peasant_silver_min`, `peasant_silver_max` | |
 | `assert_report` | `player` or `engine_log: true`, plus `contains` and/or `lacks` | Checks the last run's report; `outcome` is the first line containing `contains`. |
 
@@ -60,6 +60,7 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/garrison.jsonl`: `GARRISON` on and off, garrisons turning Hostile on `TERRORIZE` and `PILLAGE` (but not for allies), and the weekly attack that follows.
 - `scripts/terrorize.jsonl`: `TERRORIZE` power, the friendly loyalty ceiling, weakening and conversion, population loss, severity clamping, player-character immunity, and failures.
 - `scripts/explore.jsonl`: `EXPLORE` listing exits with the observer's travel times, exits shown on a first visit but not a return visit, and failures.
+- `scripts/orders.jsonl`: timed orders and leftover queues carried into the next turn, `CANCEL` (with and without new orders, and ignored after an order), appending to a carried queue, and orders for another player's units.
 - `scripts/study.jsonl`: `STUDY` costs, durations that make success certain, study carried across turns, the Cavalry horse rule, and failures.
 - `scripts/armor.jsonl`: `ARMOR` free decreases, weekly paid steps up (free for unsworn player characters, 5x for Undead), kept partial progress, and failures.
 - `scripts/work.jsonl`: `WORK` earnings by skill class and place wealth, using only the cases with no risk roll, and failures.

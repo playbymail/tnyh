@@ -555,6 +555,9 @@ func (p *player) assertEntity(raw []byte, res *playResult) error {
 		Default     *model.Attitude                   `json:"default_attitude"`
 		Attitudes   map[model.EntityID]model.Attitude `json:"attitudes"`
 		Garrison    *bool                             `json:"garrison"`
+		Pending     *int                              `json:"pending_orders"`
+		Active      *string                           `json:"active_order"`
+		ActiveLeft  *int                              `json:"active_days_left"`
 		Count       *int                              `json:"count"`
 		CountMin    *int                              `json:"count_min"`
 		CountMax    *int                              `json:"count_max"`
@@ -591,6 +594,15 @@ func (p *player) assertEntity(raw []byte, res *playResult) error {
 			c = append(c, fmt.Sprintf("attitude toward %d is %s, want %s", target, got, want))
 		}
 	}
+	c.eq("pending_orders", cmd.Pending, len(e.PendingOrders))
+	active, left := "", 0
+	if e.ActiveOrder != nil {
+		active, left = e.ActiveOrder.Order.DisplayVerb(), e.ActiveOrder.RemainingDays
+	}
+	if cmd.Active != nil && *cmd.Active != active {
+		c = append(c, fmt.Sprintf("active_order is %q, want %q", active, *cmd.Active))
+	}
+	c.eq("active_days_left", cmd.ActiveLeft, left)
 	c.eq("silver", cmd.Silver, e.Silver())
 	c.min("silver", cmd.SilverMin, e.Silver())
 	c.max("silver", cmd.SilverMax, e.Silver())
