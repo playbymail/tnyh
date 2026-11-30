@@ -1,0 +1,39 @@
+# GARRISON (spec/orders.md §3) and TriggerGarrisons (spec/subroutines.md §5).
+# A garrisoned unit turns Hostile toward anyone not of its own faction who TERRORIZEs or PILLAGEs where it stands,
+# and then attacks them in the weekly combat check. Battle outcomes roll dice, so only the start of the fight is checked.
+{"do":"world","seed":15,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","loyalty":45,"place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":3,"name":"Ada's Hold","kind":"place","lord":101,"loyalty":60,"place":{"terrain":10,"population":500}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// Ada's own garrison, which her raiders never trigger.
+{"do":"entity","entity":{"id":102,"name":"Keeper","kind":"unit","location":2,"lord":101,"loyalty":70,"garrison":true,"unit":{"count":5,"armor":3,"silver":1000,"morale":75}}}
+// Raider: 10 figures with Melee 2, so terror power = severity + min(10, 20 / 10) = 5 + 2 = 7.
+{"do":"entity","entity":{"id":103,"name":"Raider","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":3,"silver":1000,"morale":75,"skills":{"13":2}}}}
+{"do":"entity","entity":{"id":104,"name":"Looter","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// The Watch turns its garrison on by order; the Sentry starts garrisoned and turns it off.
+{"do":"entity","entity":{"id":202,"name":"Watch","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":5,"armor":3,"silver":1000,"morale":75,"skills":{"13":2}}}}
+{"do":"entity","entity":{"id":203,"name":"Sentry","kind":"unit","location":2,"lord":201,"loyalty":70,"garrison":true,"unit":{"count":5,"armor":3,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 3, Ada's Hold","Orders: 1","garrison 1","","Entity 103, Raider","Orders: 1","terrorize 2 5","","Entity 104, Looter","Orders: 1","pillage 2 3"]}
+{"do":"orders","player":201,"lines":["Entity 202, Watch","Orders: 1","garrison 1","","Entity 203, Sentry","Orders: 1","garrison 0"]}
+{"do":"run"}
+
+{"do":"assert_report","player":201,"contains":"202: Day 0: Garrison state set ON"}
+{"do":"assert_report","player":201,"contains":"203: Day 0: Garrison state set OFF"}
+{"do":"assert_report","player":101,"contains":"3: Day 0: GARRISON failed: place cannot garrison"}
+{"do":"assert_entity","id":202,"garrison":true}
+{"do":"assert_entity","id":203,"garrison":false}
+// Both raiders trip the Watch on day 7; the Sentry (off) and Ada's own Keeper (ally) stay calm.
+{"do":"assert_report","player":201,"contains":"202: Day 7: Garrison triggered — declared Raider [103] Hostile"}
+{"do":"assert_report","player":201,"contains":"202: Day 7: Garrison triggered — declared Looter [104] Hostile"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: Garrison Watch [202] became Hostile toward you"}
+{"do":"assert_entity","id":202,"attitudes":{"103":3,"104":3}}
+{"do":"assert_entity","id":203,"attitudes":{"103":0,"104":0}}
+{"do":"assert_entity","id":102,"attitudes":{"103":0,"104":0}}
+// The same day's weekly check, the Watch attacks.
+{"do":"assert_report","player":201,"contains":"202: Day 7: Battle at Plains [2] (Steppe): attacking Raider [103]"}
+// Terror on an unruled place: 2000 x (5 - 3) / 100 = 40 families; loyalty 45 - 7 = 38.
+{"do":"assert_report","player":101,"contains":"103: Day 7: Terrorization of Plains [2] killed/drove off 40 families (population now 1960)"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: Terrorized Plains [2] (loyalty weakened to Indifferent, 38)"}
+// Then the pillage: 1960 x 3 / 200 = 29 families.
+{"do":"assert_place","id":2,"loyalty":38,"population":1931}

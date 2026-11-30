@@ -554,6 +554,7 @@ func (p *player) assertEntity(raw []byte, res *playResult) error {
 		Loyalty     *int                              `json:"loyalty"`
 		Default     *model.Attitude                   `json:"default_attitude"`
 		Attitudes   map[model.EntityID]model.Attitude `json:"attitudes"`
+		Garrison    *bool                             `json:"garrison"`
 		Count       *int                              `json:"count"`
 		CountMin    *int                              `json:"count_min"`
 		CountMax    *int                              `json:"count_max"`
@@ -581,6 +582,9 @@ func (p *player) assertEntity(raw []byte, res *playResult) error {
 	c.eq("loyalty", cmd.Loyalty, e.Loyalty)
 	if cmd.Default != nil && *cmd.Default != e.DefaultAttitude {
 		c = append(c, fmt.Sprintf("default_attitude is %s, want %s", e.DefaultAttitude, *cmd.Default))
+	}
+	if cmd.Garrison != nil && *cmd.Garrison != e.Garrison {
+		c = append(c, fmt.Sprintf("garrison is %v, want %v", e.Garrison, *cmd.Garrison))
 	}
 	for _, target := range slices.Sorted(maps.Keys(cmd.Attitudes)) {
 		if want, got := cmd.Attitudes[target], e.Attitudes[target]; want != got {

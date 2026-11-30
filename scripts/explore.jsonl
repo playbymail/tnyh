@@ -1,0 +1,28 @@
+# EXPLORE (spec/orders.md §5) and exit listings (ObservePlace, spec/subroutines.md §7.3).
+# A unit sees a place's exits on its first visit and when it explores, not on a return visit.
+# Exit travel times are the observer's own: light cavalry 7 days, light infantry 14.
+{"do":"world","seed":17,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Crossroads","kind":"place","lord":101,"place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3},{"direction":9,"name":"In","terrain":9,"dest_id":4,"is_sublocation":true}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":800,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":4,"name":"Inn","kind":"place","place":{"terrain":9,"population":100,"exits":[{"direction":1,"name":"Out","terrain":2,"dest_id":2,"is_sublocation":true}]}}}
+// Ada (light cavalry) has seen the Crossroads before and explores it.
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"visited_places":{"2":true},"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"is_player":true,"skills":{"3":1}}}}
+// Bel's Walker visits Hills for the first time; Bel's Returner has been there before.
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Walker","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":2,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":301,"name":"Cleo","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":302,"name":"Returner","kind":"unit","location":2,"lord":301,"loyalty":70,"visited_places":{"2":true,"3":true},"unit":{"count":1,"armor":2,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 101, Ada","Orders: 1","explore","","Entity 2, Crossroads","Orders: 1","explore"]}
+{"do":"orders","player":201,"lines":["Entity 202, Walker","Orders: 1","move 3"]}
+{"do":"orders","player":301,"lines":["Entity 302, Returner","Orders: 1","move 3"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"101: Day 7: Explored current location"}
+{"do":"assert_report","player":101,"contains":"101:     direction 3, East, is Hills"}
+{"do":"assert_report","player":101,"contains":"101:         goes to Hills [3], 7 days"}
+{"do":"assert_report","player":101,"contains":"101:         goes to Inn [4]"}
+{"do":"assert_report","player":101,"contains":"2: Day 0: EXPLORE failed: place cannot explore"}
+{"do":"assert_report","player":201,"contains":"202: Day 14: Arrived in Hills [3]"}
+{"do":"assert_report","player":201,"contains":"202:         goes to Crossroads [2], 14 days"}
+{"do":"assert_report","player":301,"contains":"302: Day 14: Arrived in Hills [3]"}
+{"do":"assert_report","player":301,"lacks":"goes to Crossroads"}

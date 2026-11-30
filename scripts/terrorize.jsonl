@@ -1,0 +1,50 @@
+# TERRORIZE (spec/orders.md §3, spec/subroutines.md §4): power, the friendly loyalty ceiling, weakening and conversion,
+# population loss, severity clamping, player-character immunity, and failures. No garrisons here (see garrison.jsonl).
+# power = severity + min(10, count x (Melee + Archery + Cavalry) / 10).
+# Terror is friendly when both units share an ultimate lord, so some of Ada's vassals serve her through others
+# (Ada may have only 5 direct subordinates).
+{"do":"world","seed":16,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Court","kind":"place","loyalty":45,"place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":3,"name":"Faraway","kind":"place","loyalty":45,"place":{"terrain":2,"population":500}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// Bully: 20 x 3 / 10 = 6, plus severity 4 = 10, on Ada's own vassal Serf: 60 -> 70.
+{"do":"entity","entity":{"id":102,"name":"Bully","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":20,"armor":1,"silver":1000,"morale":75,"skills":{"13":3}}}}
+{"do":"entity","entity":{"id":103,"name":"Serf","kind":"unit","location":2,"lord":102,"loyalty":60,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Enforcer (unskilled, power = severity): severity 10 on Steward 75 stops at the ceiling of 79.
+{"do":"entity","entity":{"id":104,"name":"Enforcer","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Steward","kind":"unit","location":2,"lord":104,"loyalty":75,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Zealot: terror never lowers a friendly unit already above the ceiling.
+{"do":"entity","entity":{"id":106,"name":"Zealot","kind":"unit","location":2,"lord":104,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":107,"name":"Devotee","kind":"unit","location":2,"lord":106,"loyalty":90,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Thug: 30 x 5 / 10 = 15, capped at 10, plus severity 6 = 16, on Bel's Retainer: 40 -> 24.
+{"do":"entity","entity":{"id":108,"name":"Thug","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":30,"armor":1,"silver":1000,"morale":75,"skills":{"13":5}}}}
+// Brute: 10 x 1 / 10 = 1, plus severity 3 = 4, on Bel's Waverer at 4: reaches 0, switches to the Brute at loyalty 10.
+{"do":"entity","entity":{"id":109,"name":"Brute","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":1,"silver":1000,"morale":75,"skills":{"13":1}}}}
+{"do":"entity","entity":{"id":110,"name":"Herald","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Retainer","kind":"unit","location":2,"lord":201,"loyalty":40,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":203,"name":"Waverer","kind":"unit","location":2,"lord":201,"loyalty":4,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 102, Bully","Orders: 1","terrorize 103 4","","Entity 104, Enforcer","Orders: 2","terrorize 105 10","terrorize 0 0","","Entity 106, Zealot","Orders: 3","terrorize 107 5","terrorize 3 5","terrorize 999 5","","Entity 108, Thug","Orders: 1","terrorize 202 6","","Entity 109, Brute","Orders: 1","terrorize 203 3","","Entity 110, Herald","Orders: 2","terrorize 201 9","terrorize 0 8"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"102: Day 7: Terrorized Serf [103] (loyalty now Very Loyal, 70)"}
+{"do":"assert_entity","id":103,"loyalty":70}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Terrorized Steward [105] (loyalty now Very Loyal, 79)"}
+{"do":"assert_entity","id":105,"loyalty":79}
+{"do":"assert_report","player":101,"contains":"106: Day 7: Terrorized Devotee [107] (loyalty now Extreme, 90)"}
+{"do":"assert_entity","id":107,"loyalty":90}
+{"do":"assert_report","player":101,"contains":"108: Day 7: Terrorized Retainer [202] (loyalty weakened to Limited, 24)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Retainer [202] is being terrorized by Thug [108] (loyalty now Limited)"}
+{"do":"assert_entity","id":202,"lord":201,"loyalty":24}
+{"do":"assert_report","player":101,"contains":"109: Day 7: Waverer [203] switched allegiance to you via terror (loyalty Minuscule)"}
+{"do":"assert_entity","id":203,"lord":109,"loyalty":10}
+{"do":"assert_report","player":101,"contains":"110: Day 7: Terrorized Bel [201] (player character cannot be coerced)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Herald [110] attempted to terrorize you"}
+{"do":"assert_report","player":101,"contains":"106: Day 7: TERRORIZE 3 failed: target is not in your location"}
+{"do":"assert_report","player":101,"contains":"106: Day 7: TERRORIZE 999 failed: invalid target"}
+// Day 14, the place itself: severity 0 counts as 1 (45 - 1 = 44, no families lost);
+// then severity 8 drives off 2000 x 5 / 100 = 100 families and takes 44 - 8 = 36.
+{"do":"assert_report","player":101,"contains":"104: Day 14: Terrorized Court [2] (loyalty weakened to Indifferent, 44)"}
+{"do":"assert_report","player":101,"contains":"110: Day 14: Terrorization of Court [2] killed/drove off 100 families (population now 1900)"}
+{"do":"assert_report","player":101,"contains":"110: Day 14: Terrorized Court [2] (loyalty weakened to Disgruntled, 36)"}
+{"do":"assert_place","id":2,"loyalty":36,"population":1900}
