@@ -1,0 +1,92 @@
+# End of Lune, Phase 2 and 3b (spec/lifecycle.md §4.4): morale recovery, upkeep with silver drawn up the stack,
+# every kind of unpaid unit, mercenary contracts, place recovery, peasant spending, and release from a dead lord.
+# Nobody has orders, so all of this happens on day 28. Upkeep is armor x (1 + skill levels) x figures; here mostly 1 a figure.
+{"do":"world","seed":21,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Camp","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":3,"name":"Ruins","kind":"place","place":{"terrain":2,"population":300,"damage":3,"peasant_silver":1}}}
+
+// Stack Ada > Purse > Troop. Troop owes 100 with 30 in hand; the rest comes from up the stack, nearest first:
+// all 39 the Purse has left after its own 1, then 31 from Ada (1000 - 1 - 31 = 968).
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":102,"name":"Purse","kind":"unit","location":2,"lord":101,"loyalty":70,"stack_parent_id":101,"unit":{"count":1,"armor":1,"silver":40,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Troop","kind":"unit","location":2,"lord":101,"loyalty":70,"stack_parent_id":102,"unit":{"count":100,"armor":1,"silver":30,"morale":75}}}
+// Host (Military Leadership 3, so upkeep 4) leads a stack holding one of Bel's units, which it will not pay for.
+{"do":"entity","entity":{"id":105,"name":"Host","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"skills":{"14":3}}}}
+{"do":"entity","entity":{"id":106,"name":"Pauper","kind":"unit","location":2,"lord":101,"loyalty":3,"unit":{"count":1,"armor":1,"silver":0,"morale":75}}}
+{"do":"entity","entity":{"id":107,"name":"Rabble","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":40,"armor":1,"silver":0,"morale":75}}}
+// Host's mercenaries.
+{"do":"entity","entity":{"id":108,"name":"Sellsword","kind":"unit","location":2,"lord":105,"loyalty":70,"unit":{"count":1,"armor":1,"silver":20,"morale":75,"is_mercenary":true,"mercenary_salary":50,"contract_lunes":3}}}
+{"do":"entity","entity":{"id":109,"name":"Turncloak","kind":"unit","location":2,"lord":105,"loyalty":20,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"is_mercenary":true,"contract_lunes":3}}}
+{"do":"entity","entity":{"id":110,"name":"Veteran","kind":"unit","location":2,"lord":105,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75,"is_mercenary":true,"mercenary_salary":5,"contract_lunes":1}}}
+{"do":"entity","entity":{"id":111,"name":"Drifter","kind":"unit","location":2,"lord":105,"loyalty":20,"unit":{"count":1,"armor":1,"silver":100,"morale":75,"is_mercenary":true,"mercenary_salary":5,"contract_lunes":1}}}
+// Morale recovery is +10, plus 2 per Military Leadership level of the stack's top unit, up to 75.
+{"do":"entity","entity":{"id":117,"name":"Weary","kind":"unit","location":2,"lord":105,"loyalty":70,"stack_parent_id":105,"unit":{"count":1,"armor":1,"silver":100,"morale":50}}}
+// Purse's own vassals: an unpaid demon carrying a familiar, an illusion, a rested unit, and a dead lord with a vassal.
+{"do":"entity","entity":{"id":112,"name":"Imp","kind":"unit","location":2,"lord":102,"loyalty":70,"unit":{"species":3,"count":1,"armor":4,"silver":0,"morale":75}}}
+{"do":"entity","entity":{"id":113,"name":"Familiar","kind":"unit","location":2,"lord":102,"loyalty":70,"stack_parent_id":112,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":114,"name":"Phantom","kind":"unit","location":2,"lord":102,"loyalty":70,"unit":{"count":5,"armor":1,"silver":0,"morale":75,"is_illusion":true}}}
+{"do":"entity","entity":{"id":119,"name":"Rested","kind":"unit","location":2,"lord":102,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":70}}}
+{"do":"entity","entity":{"id":116,"name":"Late Baron","kind":"unit","location":2,"lord":102,"loyalty":70,"unit":{"count":0,"armor":1,"silver":0,"morale":75,"dead":true}}}
+{"do":"entity","entity":{"id":115,"name":"Orphan","kind":"unit","location":2,"lord":116,"loyalty":60,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Ward","kind":"unit","location":2,"lord":201,"loyalty":70,"stack_parent_id":105,"unit":{"count":10,"armor":1,"silver":4,"morale":75}}}
+{"do":"run"}
+
+// --- Paying up the stack ---
+{"do":"assert_report","player":101,"contains":"102: End of Lune: Paid 39 silver down stack for Troop [103] upkeep"}
+{"do":"assert_report","player":101,"contains":"101: End of Lune: Paid 31 silver down stack for Troop [103] upkeep"}
+{"do":"assert_report","player":101,"contains":"103: End of Lune: Paid 100 silver upkeep (70 from stack)"}
+{"do":"assert_entity","id":101,"silver":968}
+{"do":"assert_entity","id":102,"silver":0}
+{"do":"assert_entity","id":103,"silver":0,"count":100}
+// Only the same faction pays: Bel's Ward pays 4 of 10 and Host gives nothing. Penalty: loyalty -max(5, 20 x 6 / 10) = -12,
+// morale -10, and max(1, 10 x 6 / 40) = 1 figure deserts.
+{"do":"assert_report","player":201,"contains":"202: End of Lune: Unpaid upkeep (4/10 silver); 1 figure(s) deserted (count now 9, loyalty Loyal, morale 65)"}
+{"do":"assert_report","player":201,"contains":"201: End of Lune: Ward [202] went unpaid (4/10 silver; 1 deserted, loyalty Loyal)"}
+{"do":"assert_entity","id":202,"count":9,"loyalty":58,"morale":65,"silver":0}
+{"do":"assert_entity","id":105,"silver":996}
+
+// --- Unpaid units ---
+// Paying nothing: loyalty -20. The Pauper (3) drops to 0 and leaves; one figure cannot desert.
+{"do":"assert_report","player":101,"contains":"101: End of Lune: Pauper [106] abandoned your service due to unpaid upkeep (0/1 silver)"}
+{"do":"assert_entity","id":106,"lord":0,"loyalty":0,"count":1,"morale":65}
+// Rabble: 40 x 40 / (4 x 40) = 10 of 40 desert; loyalty 70 - 20 = 50.
+{"do":"assert_report","player":101,"contains":"101: End of Lune: Rabble [107] went unpaid (0/40 silver; 10 deserted, loyalty Indifferent)"}
+{"do":"assert_entity","id":107,"count":30,"loyalty":50,"morale":65}
+// A player character only loses morale.
+{"do":"assert_report","player":201,"contains":"201: End of Lune: Unpaid upkeep (paid 0/1 silver, shortfall 1; morale now 65)"}
+{"do":"assert_entity","id":201,"lord":0,"morale":65}
+// An unpaid demon breaks free, Hostile toward its old lord, and drops what it carried.
+{"do":"assert_report","player":101,"contains":"102: End of Lune: Demon Imp [112] went unpaid (0/4 silver), broke binding, and turned Hostile!"}
+{"do":"assert_entity","id":112,"lord":0,"loyalty":0,"morale":55,"default_attitude":3,"attitudes":{"102":3}}
+{"do":"assert_entity","id":113,"stack_parent_id":0,"lord":102,"silver":99}
+// Illusions owe nothing.
+{"do":"assert_report","player":101,"lacks":"114: End of Lune"}
+
+// --- Mercenaries ---
+// Salary 50, only 20 paid: loyalty -30, morale -20. Its contract still counts down, 3 -> 2.
+{"do":"assert_report","player":101,"contains":"105: End of Lune: Mercenary Sellsword [108] went unpaid (20/50 silver; loyalty now Indifferent)"}
+{"do":"assert_report","player":101,"contains":"108: End of Lune: Unpaid mercenary salary (20/50 silver; loyalty now Indifferent, morale 55)"}
+{"do":"assert_entity","id":108,"lord":105,"loyalty":40,"morale":55}
+// No set salary means twice maintenance (2). At loyalty 20 - 30 it turns on its employer.
+{"do":"assert_report","player":101,"contains":"105: End of Lune: Mercenary Turncloak [109] went unpaid (0/2 silver), broke contract, and turned Hostile!"}
+{"do":"assert_entity","id":109,"lord":0,"loyalty":0,"default_attitude":3,"attitudes":{"105":3}}
+// Contracts ending this Lune cost 30 loyalty: the Veteran stays at 40, the Drifter (20) leaves.
+{"do":"assert_report","player":101,"contains":"110: End of Lune: Mercenary contract expired (loyalty now Indifferent, 40)"}
+{"do":"assert_entity","id":110,"lord":105,"loyalty":40,"silver":95}
+{"do":"assert_report","player":101,"contains":"105: End of Lune: Mercenary Drifter [111] contract expired and departed service"}
+{"do":"assert_entity","id":111,"lord":0,"loyalty":0}
+
+// --- Morale recovery ---
+// Weary under Host: 50 + 10 + 2 x 3 = 66. Rested: 70 + 10, capped at 75.
+{"do":"assert_report","player":101,"contains":"117: End of Lune: Morale recovered to 66"}
+{"do":"assert_entity","id":117,"morale":66}
+{"do":"assert_entity","id":119,"morale":75}
+
+// --- Places and a dead lord ---
+// Damage 3 recovers to 0, not -2; 1 silver of peasant loot rounds up to all of it spent.
+{"do":"assert_place","id":3,"damage":0,"peasant_silver":0}
+// The Orphan's lord is dead, so it is released; it no longer reports to Ada.
+{"do":"assert_report","engine_log":true,"contains":"End of Lune: released Orphan [115] from dead lord 116"}
+{"do":"assert_entity","id":115,"lord":0,"loyalty":0}
+{"do":"assert_report","player":101,"lacks":"115: === Orphan"}
