@@ -1,0 +1,41 @@
+# WORK (spec/orders.md §4): earnings by skill class, place wealth, and failures. Only risk-free cases are used:
+# Entertainment and "other" skills never roll, and combat and Intrigue work at intensity 0 cannot go wrong.
+# base = max(1, count x level x (4 + intensity) x wealthPct / 100), wealthPct = max(10, popPct x health / 100).
+{"do":"world","seed":1,"capital":1}
+// Market Town: population 5000 -> popPct 120, undamaged -> wealthPct 120.
+{"do":"entity","entity":{"id":1,"name":"Market Town","kind":"place","place":{"terrain":9,"population":5000,"exits":[{"direction":1,"name":"Out","terrain":2,"dest_id":2,"is_sublocation":true}]}}}
+// Village: population 800 -> popPct 75, damage 20 -> health 80 -> wealthPct 60.
+{"do":"entity","entity":{"id":2,"name":"Village","kind":"place","place":{"terrain":2,"population":800,"damage":20,"exits":[{"direction":9,"name":"In","terrain":9,"dest_id":1,"is_sublocation":true}]}}}
+{"do":"entity","entity":{"id":3,"name":"Bay","kind":"place","place":{"terrain":1}}}
+{"do":"entity","entity":{"id":101,"name":"Patron","kind":"unit","location":1,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// Players: 3 x 2 x 8 x 120 / 100 = 57; troupe bonus x 1.25 = 71.
+{"do":"entity","entity":{"id":102,"name":"Players","kind":"unit","location":1,"lord":101,"loyalty":70,"unit":{"count":3,"armor":1,"silver":0,"morale":75,"skills":{"5":2}}}}
+// Merchant in a city: 1 x 3 x 4 x 120 / 100 = 14; Trading x 1.25 = 17.
+{"do":"entity","entity":{"id":103,"name":"Merchant","kind":"unit","location":1,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"skills":{"22":3}}}}
+// Healers: 2 x 1 x 14 x 120 / 100 = 33; Medicine x 1.5 = 49.
+{"do":"entity","entity":{"id":104,"name":"Healers","kind":"unit","location":1,"lord":101,"loyalty":70,"unit":{"count":2,"armor":1,"silver":0,"morale":75,"skills":{"12":1}}}}
+// Brawlers at intensity 0: 4 x 3 x 4 x 120 / 100 = 57; combat x 1.5 = 85.
+{"do":"entity","entity":{"id":105,"name":"Brawlers","kind":"unit","location":1,"lord":101,"loyalty":70,"unit":{"count":4,"armor":1,"silver":0,"morale":75,"skills":{"13":3}}}}
+{"do":"entity","entity":{"id":201,"name":"Peddler","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true,"skills":{"22":3}}}}
+// Village Peddler: 1 x 3 x 4 x 60 / 100 = 7, no city or market bonus.
+// Spy at intensity 0: 1 x 2 x 4 x 60 / 100 = 4; criminal x 1.6 = 6.
+{"do":"entity","entity":{"id":202,"name":"Spy","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"skills":{"9":2}}}}
+// Farmers: 2 x 4 x 9 x 60 / 100 = 43.
+{"do":"entity","entity":{"id":203,"name":"Farmers","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":2,"armor":1,"silver":0,"morale":75,"skills":{"6":4}}}}
+{"do":"entity","entity":{"id":204,"name":"Fishers","kind":"unit","location":3,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"skills":{"25":2,"65":1}}}}
+{"do":"orders","player":101,"lines":["Entity 101, Patron","Orders: 2","work 6","work 99","","Entity 102, Players","Orders: 1","work 5 4","","Entity 103, Merchant","Orders: 1","work 22","","Entity 104, Healers","Orders: 1","work 12 10","","Entity 105, Brawlers","Orders: 1","work 13 0"]}
+{"do":"orders","player":201,"lines":["Entity 201, Peddler","Orders: 1","work 22","","Entity 202, Spy","Orders: 1","work 9 0","","Entity 203, Farmers","Orders: 1","work 6 5","","Entity 204, Fishers","Orders: 1","work 25"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"102: Day 7: Worked Entertainment (intensity 4) in Market Town [1] and earned 71 silver"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: Worked Trading (intensity 0) in Market Town [1] and earned 17 silver"}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Worked Medicine (intensity 10) in Market Town [1] and earned 49 silver"}
+{"do":"assert_report","player":101,"contains":"105: Day 7: Worked Melee (intensity 0) in Market Town [1] and earned 85 silver"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Worked Trading (intensity 0) in Village [2] and earned 7 silver"}
+{"do":"assert_report","player":201,"contains":"202: Day 7: Worked Intrigue (intensity 0) in Village [2] and earned 6 silver"}
+{"do":"assert_report","player":201,"contains":"203: Day 7: Worked Farming (intensity 5) in Village [2] and earned 43 silver"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: WORK Farming failed: unit has no proficiency in Farming"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: WORK failed: invalid skill ID 99"}
+{"do":"assert_report","player":201,"contains":"204: Day 0: WORK failed: cannot work in current location"}
+// Earnings are kept: 85 minus End-of-Lune upkeep of (1 + 3) x 4 = 16.
+{"do":"assert_entity","id":105,"silver":69}

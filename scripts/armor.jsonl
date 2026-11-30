@@ -1,0 +1,38 @@
+# ARMOR (spec/orders.md §4, spec/subroutines.md §8.1): free decreases, weekly paid steps up, partial progress, and failures.
+# A step up costs MonthlyMaintenanceCost at the current armor: (armor + level x armor per skill) x count.
+{"do":"world","seed":2,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Yard","kind":"place","place":{"terrain":2,"population":2000}}}
+// An unsworn player character retrains for free: 1 -> 2 on day 7, 2 -> 3 on day 14.
+{"do":"entity","entity":{"id":101,"name":"Smith","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+// Guards, 5 figures with Melee 2: steps cost (2 + 4) x 5 = 30, (3 + 6) x 5 = 45, (4 + 8) x 5 = 60.
+{"do":"entity","entity":{"id":102,"name":"Guards","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":1000,"morale":75,"skills":{"13":2}}}}
+{"do":"entity","entity":{"id":103,"name":"Heavies","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":8,"silver":100,"morale":75}}}
+// Paupers, 10 figures: the first step costs 10 and leaves 5, too little for the second step's 20.
+{"do":"entity","entity":{"id":104,"name":"Paupers","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":1,"silver":15,"morale":75}}}
+// Undead pay 5 x maintenance: 5 x 1 x 2 = 10.
+{"do":"entity","entity":{"id":105,"name":"Ghouls","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"species":2,"count":2,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Imp","kind":"unit","location":2,"lord":105,"loyalty":70,"unit":{"species":3,"count":1,"armor":4,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 101, Smith","Orders: 1","armor 3","","Entity 102, Guards","Orders: 1","armor 5","","Entity 103, Heavies","Orders: 3","armor 2","armor 2","armor 0","","Entity 104, Paupers","Orders: 1","armor 3","","Entity 105, Ghouls","Orders: 1","armor 2","","Entity 106, Imp","Orders: 1","armor 1"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"101: Day 0: Began ARMOR retraining from 1 toward 3 (step 1 -> 2, 7 days, cost 0 silver)"}
+{"do":"assert_report","player":101,"contains":"101: Day 7: Increased armor from 1 to 2 (continuing retraining toward 3)"}
+{"do":"assert_report","player":101,"contains":"101: Day 14: Increased armor from 2 to 3 (reached target 3)"}
+{"do":"assert_entity","id":101,"armor":3}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Began ARMOR retraining from 2 toward 5 (step 2 -> 3, 7 days, cost 30 silver)"}
+{"do":"assert_report","player":101,"contains":"102: Day 7: Began ARMOR retraining from 3 toward 5 (step 3 -> 4, 7 days, cost 45 silver)"}
+{"do":"assert_report","player":101,"contains":"102: Day 14: Began ARMOR retraining from 4 toward 5 (step 4 -> 5, 7 days, cost 60 silver)"}
+{"do":"assert_report","player":101,"contains":"102: Day 21: Increased armor from 4 to 5 (reached target 5)"}
+// 1000 - 135 in steps - (5 + 10) x 5 = 75 upkeep at the new armor.
+{"do":"assert_entity","id":102,"armor":5,"silver":790}
+// A decrease of any size takes one free week; a no-op and an invalid rating take no time.
+{"do":"assert_report","player":101,"contains":"103: Day 0: Began ARMOR decrease from 8 to 2 (7 days, free)"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: Decreased armor from 8 to 2"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: ARMOR 2: already at armor 2 (no change)"}
+{"do":"assert_report","player":101,"contains":"103: Day 7: ARMOR failed: invalid target armor 0 (must be 1..9)"}
+{"do":"assert_entity","id":103,"armor":2}
+{"do":"assert_report","player":101,"contains":"104: Day 7: ARMOR 3 failed: insufficient silver to retrain from 2 to 3 (have 5, need 20)"}
+{"do":"assert_entity","id":104,"armor":2}
+{"do":"assert_report","player":101,"contains":"105: Day 0: Began ARMOR retraining from 1 toward 2 (step 1 -> 2, 7 days, cost 10 silver)"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: ARMOR failed: Demon armor cannot be changed"}
+{"do":"assert_entity","id":106,"armor":4}

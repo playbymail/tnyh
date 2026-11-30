@@ -1,0 +1,39 @@
+# STUDY (spec/orders.md §4, spec/subroutines.md §8.1): cost, certain-success durations, multi-turn study, the Cavalry horse rule, and failures.
+# Success chance is (1 - 0.1 x level) x days / 28, so every study below is chosen to succeed with chance 1.0.
+{"do":"world","seed":8,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Academy","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":101,"name":"Dean","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+// Farming from 0: cost (20 + 6) x 1 x 28 / 28 = 26.
+{"do":"entity","entity":{"id":102,"name":"Scholar","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Melee 5 -> 6 over 56 days (chance 0.5 x 2 = 1): weekly 2 + 13/9 = 3, x 8 weeks x 4 figures = 96. Spans two turns.
+{"do":"entity","entity":{"id":103,"name":"Squad","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":4,"armor":1,"silver":1000,"morale":75,"skills":{"13":5}}}}
+// Cavalry from 0 needs a horse per figure stacked directly beneath: cost (20 + 3) x 2 = 46.
+// Horses 401 (1 horse, carrying 30 silver) is used up first, then 1 of the 3 horses of herd 402.
+{"do":"entity","entity":{"id":104,"name":"Riders","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":2,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":401,"name":"Pony","kind":"thing","location":2,"stack_parent_id":104,"thing":{"commodity_id":1,"count":1,"silver":30}}}
+{"do":"entity","entity":{"id":402,"name":"Herd","kind":"unit","location":2,"lord":104,"loyalty":70,"stack_parent_id":104,"unit":{"species":1,"count":3,"armor":1,"silver":0,"morale":75}}}
+// Dunce has 100 silver: enough for Cavalry (23), so the missing horse is what fails; not enough for Summoning.
+{"do":"entity","entity":{"id":105,"name":"Dunce","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Master","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"skills":{"13":10}}}}
+{"do":"orders","player":101,"lines":["Entity 102, Scholar","Orders: 1","study 6","","Entity 103, Squad","Orders: 1","study 13 56","","Entity 104, Riders","Orders: 1","study 3","","Entity 105, Dunce","Orders: 3","study 3","study 99","study 40","","Entity 106, Master","Orders: 1","study 13"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"102: Day 0: Began STUDY Farming (level 0 -> 1, 28 days, cost 26 silver)"}
+{"do":"assert_report","player":101,"contains":"102: Day 28: Completed STUDY Farming: advanced from level 0 to 1"}
+{"do":"assert_entity","id":102,"skills":{"6":1}}
+{"do":"assert_report","player":101,"contains":"103: Day 0: Began STUDY Melee (level 5 -> 6, 56 days, cost 96 silver)"}
+{"do":"assert_entity","id":103,"skills":{"13":5}}
+{"do":"assert_report","player":101,"contains":"104: Day 0: Began STUDY Cavalry (level 0 -> 1, 28 days, cost 46 silver, consumed 2 horse(s))"}
+{"do":"assert_entity","id":104,"skills":{"3":1}}
+{"do":"show","id":401,"expect_error":"no entity 401"}
+{"do":"assert_entity","id":402,"count":2,"stack_parent_id":104}
+{"do":"assert_report","player":101,"contains":"105: Day 0: STUDY Cavalry failed: requires 1 horse(s) stacked directly beneath unit (found 0)"}
+{"do":"assert_report","player":101,"contains":"105: Day 0: STUDY failed: invalid skill ID 99"}
+// Summoning from 0: 100 x rank 10 = 1000.
+{"do":"assert_report","player":101,"contains":"105: Day 0: STUDY Summoning failed: insufficient silver (have 100, need 1000)"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: STUDY Melee failed: already at maximum level 10"}
+
+// Turn 1: the Squad's study carries over and finishes on day 28 of the second Lune.
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"103: Day 28: Completed STUDY Melee: advanced from level 5 to 6"}
+{"do":"assert_entity","id":103,"skills":{"13":6}}
