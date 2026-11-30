@@ -186,5 +186,5 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G4.5` | Capture probability, multi-attack lethality, weekly escape, `EXECUTE` | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [orders.md](orders.md#24-execute) |
 | `G4.6` | Wound tracking, natural/`Medicine` healing, drowning checks | [state.md](state.md#unitdata-kind--unit), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
 | `G6.5` | Bazaar market clearing, order books, price drift & pioneering | [state.md](state.md#placedata-kind--place-stored-in-mapjson), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28), [orders.md](orders.md#10-buy--11-sell) |
-| `G7.1` | Spotting / concealment vs detection math & color hiding | [subroutines.md](subroutines.md#7-observation--spotting) |
 | `G7.2` | Magic spells, illusion evaporation, undead/demon decay & binding | [subroutines.md](subroutines.md#82-special-magic-units-gap-g72) |
+| `G7.3` | Revealing skills/attitudes, market accuracy, scrying nearby provinces | [subroutines.md](subroutines.md#74-deferred-observation-rules-gap-g73) |

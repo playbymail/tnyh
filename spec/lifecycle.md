@@ -119,10 +119,14 @@ Repeats up to `MaxZeroDayPasses` (`1000`):
    - **Authorization**: `Entities[CreatorID]` must exist and `UltimateLord(CreatorID) == PlayerID`; `strings.TrimSpace(Name) != ""`.
    - Append trimmed name to in-turn FIFO queue `runner.pendingNames[CreatorID]` (consumed by `FORM`).
 
-### 4.3 Weekly Hooks — Days 7, 14, 21, 28 (`STUBBED`)
+### 4.3 Weekly Hooks — Days 7, 14, 21, 28
 
 Run in Step 2 of the day loop when `clock % 7 == 0`:
-1. **Weekly Spotting & Combat Check** (`STUBBED` / `[GAP G7.1]`): Logs `"weekly spotting/combat check: not implemented"`. Intended to run spotting and trigger `ResolveCombat` (see [subroutines.md](subroutines.md#32-resolvecombatmover-blocker-dest---entered-locked)) between opposing forces occupying the same place.
+1. **Weekly Spotting & Combat Check** (`LOCKED`):
+   - For each `KindPlace` in `SortedEntityIDs()` order, collect the unique `StackRoot` of its `Occupants`, sorted ascending; for each pair `(a, b)` with `a < b`:
+     - Skip unless both are still living, unstacked roots in that place with living units (earlier battles may change this), they do not share a non-zero `UltimateLord`, and `Throttled(a, b, place)` is `false` (two stacks fight at most once per Lune per place, including arrival battles).
+     - Attacker = `a` if `EffectiveAttitude(a, b) == Hostile && Spots(a, b)`; else `b` if `EffectiveAttitude(b, a) == Hostile && Spots(b, a)`; else no battle. Neutral stacks never start weekly battles.
+     - `Reveal(defender, attacker)`, then `ResolveCombat(attacker, defender, place, arrival=false)` (see [subroutines.md](subroutines.md#32-resolvecombatmover-blocker-dest-arrival---entered-locked)); nobody moves.
 2. **Weekly Prisoner Escape Check** (`STUBBED` / `[GAP G4.5]`): Logs `"weekly prisoner escape check: not implemented"`. Intended to roll automatic weekly escape attempts for entities with `CaptiveOf != 0`.
 3. **Weekly Armor Retraining** (`LOCKED` via `ARMOR` 7-day steps): Unit armor upgrades execute as sequential `7`-day retraining steps directly in the timed-order loop (see [orders.md](orders.md#27-armor)); `Place.Walls` adjustment remains deferred (`[GAP G3.7]`).
 

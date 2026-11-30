@@ -79,20 +79,21 @@ func (r *Runner) observePlace(observer *model.Entity, showExits bool) {
 		r.reports.LogEntity(observer.ID, "      %s%s %s [%d] at %d silver", prefix, m.Side, m.Name, m.CommodityID, m.Price)
 	}
 
-	// MVP visibility (§9.5): show all other living occupants in the same place.
+	// Show the other living occupants whose stacks the observer spots (spec/subroutines.md §7.3).
 	for _, occID := range r.state.Occupants(place.ID) {
 		if occID == observer.ID {
 			continue
 		}
 		occ := r.state.Entities[occID]
-		if occ == nil {
+		if occ == nil || !r.spots(observer.ID, occID) {
 			continue
 		}
-		r.reports.LogEntity(observer.ID, "    Sees %s", formatOccupantSummary(occ))
+		showColors := occ.Kind != model.KindUnit || r.colorsVisible(observer.ID, occ)
+		r.reports.LogEntity(observer.ID, "    Sees %s", formatOccupantSummary(occ, showColors))
 	}
 }
 
-func formatOccupantSummary(e *model.Entity) string {
+func formatOccupantSummary(e *model.Entity, showColors bool) string {
 	var parts []string
 	switch e.Kind {
 	case model.KindUnit:
@@ -106,7 +107,7 @@ func formatOccupantSummary(e *model.Entity) string {
 	default:
 		parts = append(parts, string(e.Kind))
 	}
-	if e.Lord != 0 {
+	if e.Lord != 0 && showColors {
 		parts = append(parts, fmt.Sprintf("wearing the colors of %d", e.Lord))
 	}
 	if e.StackParent != 0 {

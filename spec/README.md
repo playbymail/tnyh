@@ -14,7 +14,7 @@ Read only the file(s) needed for your task:
 |---|---|---|
 | [state.md](state.md) | Stored state schemas, derived queries, global invariants, constants | `internal/model/`, `internal/store/validate.go` |
 | [lifecycle.md](lifecycle.md) | Turn pipeline, discrete-event clock, tie-breaking, system/periodic transitions | `internal/engine/engine.go`, `internal/orders/character.go` |
-| [subroutines.md](subroutines.md) | Cross-cutting transition mechanics (travel, desertion, combat, control transfer, garrisons, spotting, magic/economy) | `internal/engine/stack.go`, `movement.go`, `combat.go`, `combat_rules.go`, `loyalty.go`, `explore.go`, `units.go` |
+| [subroutines.md](subroutines.md) | Cross-cutting transition mechanics (travel, desertion, combat, control transfer, garrisons, spotting, magic/economy) | `internal/engine/stack.go`, `movement.go`, `combat.go`, `combat_rules.go`, `spotting.go`, `spotting_rules.go`, `loyalty.go`, `explore.go`, `units.go` |
 | [orders.md](orders.md) | Per-order transition contracts (preconditions, reads, mutations, failures, reports) | `internal/engine/`, `internal/model/order.go` |
 | [io.md](io.md) | Turn directory persistence, JSON schemas, order file grammar, report projections | `internal/store/store.go`, `internal/orders/parser.go`, `internal/engine/report.go` |
 | [registries.md](registries.md) | Static ID tables (calendar, terrains, species, directions, attitudes, loyalty, skills) & Open Gap Index | `internal/model/ids.go`, `internal/model/loyalty.go` |
@@ -54,7 +54,7 @@ Every state attribute, subroutine, order, and phase carries an explicit implemen
   One turn = 1 Lune = 28 days. Zero-day orders run round-robin to quiescence; timed orders complete on exact event days with ascending `EntityID` tie-breaking.
   Failed orders never abort subsequent queued orders.
 - **Limited Information**:
-  Original T'Nyc intentionally hides exact formulas and entity attributes behind spotting/skill checks; MVP currently uses a full-place spotting bypass (`STUBBED`).
+  Original T'Nyc intentionally hides exact formulas and entity attributes behind spotting/skill checks; spotting decides which stacks and colors a report shows (see [subroutines.md](subroutines.md#7-observation--spotting)).
 
 ### Notation
 

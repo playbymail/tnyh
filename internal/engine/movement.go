@@ -97,7 +97,7 @@ func (r *Runner) completeMoveOrAttack(e *model.Entity, order model.Order) {
 			break
 		}
 		fought[blockerID] = true
-		if !r.resolveCombat(e, r.state.Entities[blockerID], dest) {
+		if !r.resolveCombat(e, r.state.Entities[blockerID], dest, true) {
 			return
 		}
 	}
@@ -156,10 +156,13 @@ func (r *Runner) checkEncounter(mover *model.Entity, destID model.EntityID, isAt
 		myAtt := r.state.EffectiveAttitude(mover.ID, rootID)
 		oppAtt := r.state.EffectiveAttitude(rootID, mover.ID)
 
-		if myAtt == model.AttitudeHostile || oppAtt == model.AttitudeHostile {
+		// The mover fights stacks it spots; a stack that spots and blocks the mover is spotted in turn (spec/subroutines.md §3).
+		moverFights := myAtt == model.AttitudeHostile || (isAttack && myAtt == model.AttitudeNeutral)
+		if moverFights && r.spots(mover.ID, rootID) {
 			return rootID, true
 		}
-		if isAttack && myAtt == model.AttitudeNeutral {
+		if oppAtt == model.AttitudeHostile && r.spots(rootID, mover.ID) {
+			r.reveal(mover.ID, rootID)
 			return rootID, true
 		}
 	}

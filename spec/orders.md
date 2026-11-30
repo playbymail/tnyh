@@ -26,7 +26,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | `10` | `BUY` | Timed | `7d` | `STUBBED` |
 | `11` | `SELL` | Timed | `7d` | `STUBBED` |
 | `12` | `FOLLOW` | Timed | `28d` (varies) | `STUBBED` |
-| `14` | `EXPLORE` | Timed | `7d` | `LOCKED` (spotting `STUBBED`) |
+| `14` | `EXPLORE` | Timed | `7d` | `LOCKED` |
 | `15` | `PERSUADE` | Timed | `7d` | `LOCKED` |
 | `16` | `SWEAR` | `0`-day | `0d` | `LOCKED` |
 | `18` | `PAY` | `0`-day | `0d` | `LOCKED` |
@@ -372,7 +372,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 ## 5. Exploration & Meta Directives
 
 ### `14` `EXPLORE`
-- **Signature**: `EXPLORE` | **Duration**: `7` days | **Status**: `LOCKED` (spotting `STUBBED`)
+- **Signature**: `EXPLORE` | **Duration**: `7` days | **Status**: `LOCKED`
 - **Intent**: Inspect current place immediately, forcing exit listing regardless of prior visits.
 - **Start Preconditions**: `Actor.Kind` not in `{KindThing, KindPlace}`.
 - **Completion State Mutations**: `Actor.MarkVisited(Actor.Location)`; calls `ObservePlace(Actor, showExits=true)`.

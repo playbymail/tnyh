@@ -42,7 +42,7 @@ func (r *Runner) completeTimedStub(e *model.Entity, order model.Order) {
 
 // runWeeklyStubs executes periodic weekly engine hooks (days 7, 14, 21, 28).
 func (r *Runner) runWeeklyStubs() {
-	r.reports.LogEngine("Day %d (week %d): weekly spotting/combat check: not implemented", r.clock, r.clock/model.DaysPerWeek)
+	r.runWeeklyCombatCheck()
 	r.reports.LogEngine("Day %d (week %d): weekly prisoner escape check: not implemented", r.clock, r.clock/model.DaysPerWeek)
 }
 

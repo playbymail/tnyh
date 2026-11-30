@@ -24,12 +24,14 @@ All mistakes, bugs, and random rule changes should be blamed on me.
   - Unit Lifecycle & Economy: `PAY`, `FORM` (with order delegation and `Names:` assignment), `RECRUIT`, `WORK` (skill-based income & risk), `TAX`/`PILLAGE` (with provincial economic damage)
   - Training: `STUDY` (skill acquisition), `ARMOR` (unit armor rating changes)
   - Exploration & Ingestion: `EXPLORE`, `CANCEL`, new character design loader (`characters/*.json`)
+- **Spotting**: Stealth, Illusions, and Intrigue hide stacks and colors from Tracking, Scrying, and other detection; reports, arrival battles, and weekly same-place battles involve only stacks someone spots.
 - **End-of-Lune Economy**: Morale recovery, monthly unit upkeep with downward stack silver flow, non-payment penalties, mercenary salaries & contract expiry, and provincial damage recovery.
-- **Playtest Tuning**: Every combat, rout, and morale-recovery number lives in one table, `CombatTuning` in [`internal/engine/combat_rules.go`](internal/engine/combat_rules.go), mirrored in [spec/subroutines.md §3.1](spec/subroutines.md#31-combat-tuning-table-locked-names-values-tunable).
+- **Playtest Tuning**: Every combat, rout, and morale-recovery number lives in `CombatTuning` ([`combat_rules.go`](internal/engine/combat_rules.go), mirrored in [spec/subroutines.md §3.1](spec/subroutines.md#31-combat-tuning-table-locked-names-values-tunable)); every spotting number lives in `SpottingTuning` ([`spotting_rules.go`](internal/engine/spotting_rules.go), mirrored in [§7.1](spec/subroutines.md#71-spotting-tuning-table-locked-names-values-tunable)).
 - **Validation & Persistence**: Immutable per-turn JSON snapshots (`meta.json`, `map.json`, `entities.json`) with structural, referential, and cycle invariant checking (`validate`).
 
 ### Stubbed / Planned
-- Duels, capture/prisoners (`EXECUTE`), booty, wounds, and weekly spotting/combat/escape checks
+- Duels, capture/prisoners (`EXECUTE`), booty, wounds, and weekly prisoner escape checks
+- Revealing skills/attitudes, market accuracy, and scrying (G7.3)
 - Skill actions (`USE`), `FOLLOW`, `TELL`, `ARMOR` on `Place` walls
 - Bazaar markets (`BUY`, `SELL`) and magic/decay subsystems
 

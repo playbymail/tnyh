@@ -127,7 +127,7 @@ Player: <PC.Name> [<PC.ID>]
 <obs_id>:     direction <dir_id>, <DirName>, is <TerrainName>            # exits only if showExits
 <obs_id>:         goes to <DestName> [<dest_id>], <days> days            # omits ", <days> days" for sub-locations
 <obs_id>:       [between <start_day> and <end_day> ]<side> <CommName> [<comm_id>] at <price> silver
-<obs_id>:     Sees <OccName> [<occ_id>] (<summary>[, wearing the colors of <lord>][, stacked under <parent>])
+<obs_id>:     Sees <OccName> [<occ_id>] (<summary>[, wearing the colors of <lord>][, stacked under <parent>])   # only spotted stacks; colors only if ColorsVisible
 ```
 
 - **Sub-location Exit Formatting**: Exits where `dir == 9`, `exit.IsSublocation`, or either endpoint terrain is `{City, Castle, Tower}` omit `, <days> days`.

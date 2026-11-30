@@ -69,9 +69,10 @@ Invoked immediately at `MOVE`/`ATTACK` start when `entity.StackParent != 0`:
 Checked upon arrival at `destID` in `MOVE` (`isAttack=false`) and `ATTACK` (`isAttack=true`):
 1. Collect unique `StackRoot(occID)` for all `Occupants(destID)` excluding `mover.ID`, sorted ascending.
 2. For each opposing root `opp` (skip `KindThing`, dead, already in `fought`, `Throttled(mover, opp, destID)`, or same non-zero `UltimateLord`):
-   - `myAtt = EffectiveAttitude(mover.ID, opp.ID)`
-   - `oppAtt = EffectiveAttitude(opp.ID, mover.ID)`
-   - Trigger if `myAtt == Hostile || oppAtt == Hostile || (isAttack && myAtt == Neutral)`.
+   - `myAtt = EffectiveAttitude(mover.ID, opp.ID)`, `oppAtt = EffectiveAttitude(opp.ID, mover.ID)`.
+   - Trigger if `(myAtt == Hostile || (isAttack && myAtt == Neutral)) && Spots(mover, opp)`.
+   - Else trigger if `oppAtt == Hostile && Spots(opp, mover)`; the blocking stack is then revealed: `Reveal(mover, opp)` (see §7.2).
+   - Spot rolls happen only when the attitude part of a condition holds.
 3. Return the first triggering `opp.ID` (lowest `EntityID`).
 
 On arrival the mover fights each triggering stack in turn (`fought` starts empty; each blocker is added before its battle) until a battle returns `entered = false` (no movement) or no stack triggers (the stack enters).
@@ -112,7 +113,7 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
 | City, Castle, Tower | `1.0` | `1.0` | `0.5` |
 | Ocean | `1.0` | `1.0` | `0` |
 
-### 3.2 `ResolveCombat(mover, blocker, dest) -> entered` (`LOCKED`)
+### 3.2 `ResolveCombat(mover, blocker, dest, arrival) -> entered` (`LOCKED`)
 
 - **Sides**: attacker = living `KindUnit` members of `StackSubtree(mover.ID)`; defender = living `KindUnit` members of `StackSubtree(blocker.ID)`. Other stacks never join (allied or not). Things, Vehicles, and Places add nothing. `start` = total `Count` per side.
 - **Terrain & Naval**: battles use `dest.Place.Terrain`. A battle is naval iff `dest` is `Ocean`: it uses `Naval Tactics` instead of `Military Tactics` (ships add nothing until `[GAP G2.3]`).
@@ -128,8 +129,8 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
   4. Each side's living units lose `round(MoraleLossPerLoss × killedThisRound / start)` morale.
   5. Rout check (§3.5) for both sides; the battle ends after this round if either routs.
 - **Pursuit**: if exactly one side routed, the other deals `rollHits(S_winner) × PursuitHitMult × max(0, 1 − PursuitReductionPerLevel × loser.leadership)` hits to it (step 2 allocation), then every surviving unit of the routed side loses `RoutMoralePenalty` morale.
-- **Outcome**: `entered = !mover.Dead && !att.routed && (def has no living figures || def.routed || att.lost/att.start < def.lost/def.start)`. A side with `start == 0` has loss fraction `1`. The defender never moves; a blocked mover stays in its origin.
-- **Reports**: battle header (day, place, terrain, opponent, figure counts) to `mover` and `blocker`; per-unit `"Fought at <place> as <attacker|defender>: count <n>, morale <m>"` or `"Killed in battle at <place>"`; outcome line (`entered` / `entry blocked`, both sides' losses, `routed` flags) to `mover`, `blocker`, and `engine.log`; per-round numbers to `engine.log`.
+- **Outcome**: `entered = !mover.Dead && !att.routed && (def has no living figures || def.routed || att.lost/att.start < def.lost/def.start)`. A side with `start == 0` has loss fraction `1`. The defender never moves; a blocked mover stays in its origin. With `arrival == false` (weekly check) nobody moves and `entered` means the attacker won.
+- **Reports**: battle header (day, place, terrain, opponent, figure counts) to `mover` and `blocker`; per-unit `"Fought at <place> as <attacker|defender>: count <n>, morale <m>"` or `"Killed in battle at <place>"`; outcome line (arrival: `entered` / `entry blocked`; weekly: `attacker won` / `defender held`; both sides' losses, `routed` flags) to `mover`, `blocker`, and `engine.log`; per-round numbers to `engine.log`.
 
 ### 3.3 Morale & Rout (`LOCKED`)
 
@@ -144,7 +145,6 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
 
 ### 3.5 Deferred Combat Rules
 
-- **Weekly same-place combat** `[GAP G7.1]`: waits on spotting; see [lifecycle.md](lifecycle.md#43-weekly-hooks--days-7-14-21-28-stubbed).
 - **Duels & Assassination** `[GAP G4.2]`: Martial or magical duels attempt to isolate a target unit from its stack.
 - **Capture & Prisoners** `[GAP G4.5]`: `USE`ing a combat skill against an individual may capture them (`CaptiveOf`); doing so >1 time in a turn risks killing them. Prisoners attempt escape weekly.
 - **Booty** `[GAP G4.4]`: Victor automatically takes a share of defeated opponent's wealth (scaling with terrain and followers' loyalty); remainder goes to local peasants (later extractable via `TAX`/`PILLAGE`).
@@ -207,18 +207,45 @@ Invoked when `actor` executes `TERRORIZE` (and intended for `PILLAGE` once imple
 
 ## 7. Observation & Spotting
 
-### `ObservePlace(observer, showExits)` (`LOCKED` MVP bypass / `[GAP G7.1]`)
+### 7.1 Spotting Tuning Table (`LOCKED` names; values tunable)
 
-- **Current MVP Visibility (`STUBBED` spotting)**:
-  - Reveals current `Place` terrain, population, walls (if `> 0`), lord colors (if `Lord != 0`), market entries, and **all** other living occupants in `Occupants(observer.Location)` (including kind/count/species/armor, lord colors, and `StackParent`).
-  - Emits exits iff `showExits == true` (on first visit via `MarkVisited(placeID)`, on explicit `EXPLORE`, or on character setup).
-  - Exact formatting is specified in [io.md](io.md#place-observation-block-observeplaceobserver-showexits).
-- **Full Spotting Rules (`[GAP G7.1]`)**:
-  - Runs on-demand during actions, during weekly combat phase, on `EXPLORE`, and at End-of-Lune.
-  - Concealment (`Stealth`, `Illusions`, `Intrigue`) opposes detection (`Stealth`, `Tracking`, `Scrying`, `Lore`).
-  - Determines whether entities are seen, whether colors/skills/attitudes are revealed, and market price/volume accuracy (`Trading`, `Herbalist`, `Scribe`, `Pottery`).
-  - Extremely sneaky entities automatically conceal their colors (`Lord`).
-  - **Stack Stealth/Theft**: All units in a stack participate; units with `Stealth == 0` add no theft skill and raise detection risk, though their combat skills still defend if caught.
+All numbers live in one struct, `engine.SpottingTuning` (`internal/engine/spotting_rules.go`). Playtest retuning changes that literal and this table together.
+
+| Name | Default | Meaning |
+|---|---:|---|
+| `Conceal.Stealth / Illusions / Intrigue` | `1.0 / 1.5 / 0.5` | Weight of each skill in a unit's concealment |
+| `Detect.Tracking / Scrying / Stealth / Intrigue / Lore` | `1.0 / 1.5 / 0.5 / 0.5 / 0.5` | Weight of each skill in a unit's detection |
+| `SizePenalty` | `0.5` | Concealment lost per doubling of the stack's figures |
+| `BaseSpot` | `0.5` | Spot chance when detection equals concealment |
+| `SpotPerLevel` | `0.10` | Spot chance change per level of `Detect − Conceal` |
+| `MinSpot` / `MaxSpot` | `0.05` / `0.95` | Clamp on the spot chance |
+| `ColorConcealLevel` | `5` | Own `Stealth + Intrigue` at which a unit hides its colors |
+
+### 7.2 `Spots(observer, target) -> bool` (`LOCKED`)
+
+Spotting is stack against stack: `oRoot = StackRoot(observer)`, `tRoot = StackRoot(target)`. Spotting a stack reveals every member.
+
+- `UnitConceal(u) = Stealth×Conceal.Stealth + Illusions×Conceal.Illusions + Intrigue×Conceal.Intrigue`.
+- `Conceal(root) = max UnitConceal(u) − SizePenalty × log2(figures)` over living `KindUnit` members of `StackSubtree(root)`; `0` when there are none.
+- `UnitDetect(u) = max(Tracking×Detect.Tracking, Scrying×Detect.Scrying, Stealth×Detect.Stealth, Intrigue×Detect.Intrigue, Lore×Detect.Lore)`; `Detect(root)` = max over living units.
+- **Always seen (no roll)**: `oRoot == tRoot`; same non-zero `UltimateLord`; or `Conceal(tRoot) <= 0` (Places, loose Things/Vehicles, and stacks with no concealment skill).
+- **Otherwise**: `chance = clamp(BaseSpot + SpotPerLevel × (Detect(oRoot) − Conceal(tRoot)), MinSpot, MaxSpot)`; `seen = rng < chance` (`Runner.rng`). The result is cached per `(oRoot, tRoot, week = clock / 7)` in the Runner (not persisted) and reused for the rest of that week. Each roll is logged to `engine.log`.
+- **`Reveal(observer, target)`**: sets the cache entry for the current week to `true`.
+- **`ColorsVisible(observer, u)`**: `true` iff `u.Stealth + u.Intrigue < ColorConcealLevel`, or same non-zero `UltimateLord`, or `Detect(oRoot) >= u.Stealth + u.Intrigue`.
+
+### 7.3 `ObservePlace(observer, showExits)` (`LOCKED`)
+
+- Reveals current `Place` terrain, population, walls (if `> 0`), damage (if `> 0`), lord colors (if `Lord != 0`), and market entries.
+- Lists each other living occupant in `Occupants(observer.Location)` for which `Spots(observer, occupant)`; a `KindUnit` occupant's colors are shown only if `ColorsVisible(observer, occupant)`.
+- Emits exits iff `showExits == true` (on first visit via `MarkVisited(placeID)`, on explicit `EXPLORE`, or on character setup).
+- Exact formatting is specified in [io.md](io.md#place-observation-block-observeplaceobserver-showexits).
+- Spotted stacks are not told they were spotted.
+
+### 7.4 Deferred Observation Rules (`[GAP G7.3]`)
+
+- Revealing probable skills and attitudes of spotted entities.
+- Market price/volume accuracy (`Trading`, `Herbalist`, `Scribe`, `Pottery`).
+- Scrying into nearby provinces and piercing illusions beyond the concealment formula.
 
 ---
 

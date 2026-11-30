@@ -213,9 +213,10 @@ func (r *Runner) throttled(moverID, oppRootID, placeID model.EntityID) bool {
 	return pairs > 0
 }
 
-// resolveCombat fights one battle between mover's stack (attacking into dest) and blocker's stack
-// (defending in dest) and reports whether the mover may enter (spec/subroutines.md §3).
-func (r *Runner) resolveCombat(mover, blocker, dest *model.Entity) bool {
+// resolveCombat fights one battle between mover's stack (attacking in dest) and blocker's stack
+// (defending in dest) and reports whether the attacker won. Arrival battles decide entry into dest;
+// weekly battles (arrival == false) move nobody (spec/subroutines.md §3.2).
+func (r *Runner) resolveCombat(mover, blocker, dest *model.Entity, arrival bool) bool {
 	rules := &CombatTuning
 	terrain := dest.Place.Terrain
 	naval := terrain == model.TerrainOcean
@@ -274,9 +275,16 @@ func (r *Runner) resolveCombat(mover, blocker, dest *model.Entity) bool {
 
 	r.reportCombatSide(att, dest)
 	r.reportCombatSide(def, dest)
-	outcome := "entry blocked"
-	if entered {
+	var outcome string
+	switch {
+	case arrival && entered:
 		outcome = "entered"
+	case arrival:
+		outcome = "entry blocked"
+	case entered:
+		outcome = "attacker won"
+	default:
+		outcome = "defender held"
 	}
 	summary := "Day %d: Battle outcome at %s [%d]: %s (attacker lost %d/%d figures%s, defender lost %d/%d figures%s)"
 	args := []any{r.clock, dest.Name, dest.ID, outcome, att.lost, att.start, routedNote(att), def.lost, def.start, routedNote(def)}
