@@ -14,7 +14,7 @@ Read only the file(s) needed for your task:
 |---|---|---|
 | [state.md](state.md) | Stored state schemas, derived queries, global invariants, constants | `internal/model/`, `internal/store/validate.go` |
 | [lifecycle.md](lifecycle.md) | Turn pipeline, discrete-event clock, tie-breaking, system/periodic transitions | `internal/engine/engine.go`, `internal/orders/character.go` |
-| [subroutines.md](subroutines.md) | Cross-cutting transition mechanics (travel, desertion, combat, control transfer, garrisons, spotting, magic/economy) | `internal/engine/stack.go`, `movement.go`, `loyalty.go`, `explore.go`, `units.go` |
+| [subroutines.md](subroutines.md) | Cross-cutting transition mechanics (travel, desertion, combat, control transfer, garrisons, spotting, magic/economy) | `internal/engine/stack.go`, `movement.go`, `combat.go`, `combat_rules.go`, `loyalty.go`, `explore.go`, `units.go` |
 | [orders.md](orders.md) | Per-order transition contracts (preconditions, reads, mutations, failures, reports) | `internal/engine/`, `internal/model/order.go` |
 | [io.md](io.md) | Turn directory persistence, JSON schemas, order file grammar, report projections | `internal/store/store.go`, `internal/orders/parser.go`, `internal/engine/report.go` |
 | [registries.md](registries.md) | Static ID tables (calendar, terrains, species, directions, attitudes, loyalty, skills) & Open Gap Index | `internal/model/ids.go`, `internal/model/loyalty.go` |

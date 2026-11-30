@@ -15,8 +15,8 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | ID | Verb | Phase | Default Duration | Status |
 |---:|---|---|---:|---|
 | `0` | `HOLD` | Timed | `7d` | `LOCKED` |
-| `1` | `MOVE` | Timed | `TravelDays` (`7..28d`) | `LOCKED` (combat `STUBBED`) |
-| `2` | `ATTACK` | Timed | `TravelDays` (`7..28d`) | `LOCKED` (combat `STUBBED`) |
+| `1` | `MOVE` | Timed | `TravelDays` (`7..28d`) | `LOCKED` |
+| `2` | `ATTACK` | Timed | `TravelDays` (`7..28d`) | `LOCKED` |
 | `3` | `USE` | Timed | `28d` (varies) | `STUBBED` |
 | `4` | `TAKE` | Timed | `7d` | `LOCKED` |
 | `5` | `DROP` | `0`-day | `0d` | `LOCKED` |
@@ -61,7 +61,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 - **Reports**: Logs `"Finished waiting (<days> days)"` on completion.
 
 ### `1` `MOVE` and `2` `ATTACK`
-- **Signature**: `MOVE Direction [Dir2 Dir3 Dir4]` / `ATTACK [Direction]` | **Duration**: `TravelDays` (`7..28` days) | **Status**: `LOCKED` (combat `STUBBED`)
+- **Signature**: `MOVE Direction [Dir2 Dir3 Dir4]` / `ATTACK [Direction]` | **Duration**: `TravelDays` (`7..28` days) | **Status**: `LOCKED`
 - **Parse-Time Expansion**: Multi-direction parameters (`> 1` param) expand into sequential single-direction `MOVE`/`ATTACK` orders (skipping `0`s).
 - **Intent**: Move `Actor` (and its stack if top-of-stack) along `Direction`. `MOVE` fights `Hostile` stacks; `ATTACK` fights `Hostile` and `Neutral` stacks.
 - **Start Preconditions**:
@@ -73,13 +73,13 @@ Unused IDs: `7`, `13`, `17`, `22`.
   - Duration = `TravelDays(State, Actor.ID, exit)`.
 - **Completion Preconditions & Mutations**:
   - Re-verify `exit` and `dest` exist (abort without moving if gone).
-  - Run `CheckEncounter(Actor, dest.ID, isAttack=(cmd == ATTACK))`:
-    - If blocked: run `ResolveCombat` stub (logs `"combat: not implemented"` to both sides + engine; **no movement**).
+  - Repeatedly run `CheckEncounter(Actor, dest.ID, isAttack=(cmd == ATTACK), fought)` and `ResolveCombat(Actor, blocker, dest)` for each triggering stack (see [subroutines.md](subroutines.md#3-encounters-combat-capture--booty)):
+    - If any battle returns `entered = false`: **no movement**.
   - Else move entire subtree: for every living `m` in `StackSubtree(Actor.ID)`:
     - `m.Location = dest.ID`.
   - If `Actor.MarkVisited(dest.ID) == true` (first visit): invoke `ObservePlace(Actor, showExits=true)`.
 - **Reports**: Logs departure on start; logs arrival to `Actor` and `"Moved with <Actor>"` to stack subordinates on completion.
-- **Gaps**: `[GAP G4.1]` Full combat resolution & per-Lune combat throttle; `[GAP G2.1]` terrain multipliers.
+- **Gaps**: `[GAP G2.1]` terrain travel multipliers.
 
 ---
 

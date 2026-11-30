@@ -64,29 +64,91 @@ Invoked immediately at `MOVE`/`ATTACK` start when `entity.StackParent != 0`:
 
 ## 3. Encounters, Combat, Capture & Booty
 
-### `CheckEncounter(mover, destID, isAttack) -> (blockerID, blocked)` (`LOCKED` stub trigger)
+### `CheckEncounter(mover, destID, isAttack, fought) -> (blockerID, blocked)` (`LOCKED`)
 
 Checked upon arrival at `destID` in `MOVE` (`isAttack=false`) and `ATTACK` (`isAttack=true`):
 1. Collect unique `StackRoot(occID)` for all `Occupants(destID)` excluding `mover.ID`, sorted ascending.
-2. For each opposing root `opp` (skip `KindThing`, dead, or same non-zero `UltimateLord`):
+2. For each opposing root `opp` (skip `KindThing`, dead, already in `fought`, `Throttled(mover, opp, destID)`, or same non-zero `UltimateLord`):
    - `myAtt = EffectiveAttitude(mover.ID, opp.ID)`
    - `oppAtt = EffectiveAttitude(opp.ID, mover.ID)`
    - Trigger if `myAtt == Hostile || oppAtt == Hostile || (isAttack && myAtt == Neutral)`.
 3. Return the first triggering `opp.ID` (lowest `EntityID`).
 
-### `ResolveCombat` (`STUBBED` / `[GAP G4.1–G4.5]`)
+On arrival the mover fights each triggering stack in turn (`fought` starts empty; each blocker is added before its battle) until a battle returns `entered = false` (no movement) or no stack triggers (the stack enters).
 
-- **Current MVP Behavior**: Logs `"combat: not implemented (vs Entity <id> ...)"` to mover, blocker, and engine log; **blocks entry** (mover stack remains in origin `Place`).
-- **Preserved Mechanical Rules for Full Implementation**:
-  - **Stack Participation**: Attacks against any stack member engage the whole stack. Stack-top entity's `Military Tactics`, `Naval Tactics`, and `Military Leadership` apply to the stack.
-  - **Modifiers**: Unit `Count`, combat skills (`Archery`, `Cavalry`, `Melee`), `Armor`, `Terrain`, `Species`, stack cohesion, command skills, and `Place.Walls` (added to defender armor).
-  - **Armor Benchmarks**: `Armor 5` cuts wounds nearly in half; an `Armor 9` individual cannot be killed in army combat (only duels or skilled assassins).
-  - **Blocked Entry**: Taking significant losses cancels entry into the destination province.
-  - **Combat Throttle**: A unit can fight a specific enemy unit at most **once per Lune** in a given province due to movement (non-movement orders may still trigger combat).
-  - **Duels & Assassination** `[GAP G4.2]`: Martial or magical duels attempt to isolate a target unit from its stack.
-  - **Capture & Prisoners** `[GAP G4.5]`: `USE`ing a combat skill against an individual may capture them (`CaptiveOf`); doing so >1 time in a turn risks killing them. Prisoners attempt escape weekly.
-  - **Booty** `[GAP G4.4]`: Victor automatically takes a share of defeated opponent's wealth (scaling with terrain and followers' loyalty); remainder goes to local peasants (later extractable via `TAX`/`PILLAGE`).
-  - **Morale & Rout** `[GAP G4.3]`: Morale (`0..100`) drops on losses/desertion; rout threshold and recovery formula deferred.
+### 3.1 Combat Tuning Table (`LOCKED` names; values tunable)
+
+All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/combat_rules.go`). Playtest retuning changes that literal and this table together; formulas reference these names only.
+
+| Name | Default | Meaning |
+|---|---:|---|
+| `Terrain[t]` | see table below | `{Melee, Archery, Cavalry}` multipliers for battles in terrain `t` |
+| `DefaultTerrain` | `{1, 1, 1}` | Multipliers for terrains missing from `Terrain` |
+| `Species[s]` | Human `1`, Horse `0`, Undead `1`, Demon `1` | Figure value multiplier (missing = `1`); Undead/Demon pending `[GAP G7.2]` |
+| `UnarmedValue` | `0.2` | Floor on a figure's skill value |
+| `MoraleFactorFloor` | `0.5` | Value multiplier at Morale `0` (linear to `1.0` at `100`) |
+| `TacticsBonusPerLevel` | `0.10` | Side strength bonus per Tactics level of the stack top |
+| `MaxRounds` | `3` | Rounds per battle |
+| `HitRate` | `0.10` | Hits per round as a fraction of side strength |
+| `HitVariance` | `0.5` | Width of the uniform hit roll centered on `1.0` (`0.75..1.25`) |
+| `ArmorImmune` | `9` | Effective armor with `0` kill chance |
+| `MoraleLossPerLoss` | `40` | Morale lost per round per `100%` of starting figures lost that round |
+| `BreakLossFraction` | `0.5` | Loss fraction at which a side routs |
+| `RoutMorale` | `25` | Average morale below which a side routs |
+| `RoutMoralePerLevel` | `3` | Rout threshold reduction per Military Leadership level of the stack top |
+| `PursuitHitMult` | `1.0` | Pursuit hits vs a routed side, in normal rounds |
+| `PursuitReductionPerLevel` | `0.10` | Pursuit reduction per Military Leadership level of the routed stack top |
+| `RoutMoralePenalty` | `10` | Extra morale lost by each surviving unit of a routed side |
+| `MoraleRecovery` | `10` | End-of-Lune morale regained by units below `DefaultMorale` |
+| `MoraleRecoveryPerLevel` | `2` | Extra recovery per Military Leadership level of the unit's stack top |
+
+| Terrain | Melee | Archery | Cavalry |
+|---|---:|---:|---:|
+| Steppe, Desert | `1.0` | `1.0` | `1.5` |
+| Forest, Swamp | `1.25` | `0.75` | `0.5` |
+| Hills | `1.0` | `1.25` | `0.75` |
+| Mountains | `1.0` | `1.25` | `0.25` |
+| River | `1.0` | `1.0` | `0.75` |
+| City, Castle, Tower | `1.0` | `1.0` | `0.5` |
+| Ocean | `1.0` | `1.0` | `0` |
+
+### 3.2 `ResolveCombat(mover, blocker, dest) -> entered` (`LOCKED`)
+
+- **Sides**: attacker = living `KindUnit` members of `StackSubtree(mover.ID)`; defender = living `KindUnit` members of `StackSubtree(blocker.ID)`. Other stacks never join (allied or not). Things, Vehicles, and Places add nothing. `start` = total `Count` per side.
+- **Terrain & Naval**: battles use `dest.Place.Terrain`. A battle is naval iff `dest` is `Ocean`: it uses `Naval Tactics` instead of `Military Tactics` (ships add nothing until `[GAP G2.3]`).
+- **Command Skills**: taken from each side's root (`mover`, `blocker`) at battle start: `tactics` (Military or Naval Tactics) and `leadership` (Military Leadership).
+- **Throttle**: before round 1, records every `(attackerUnit, defenderUnit, dest.ID)` pair (unordered) in the Runner's per-turn set (one turn = one Lune; not persisted). `Throttled(mover, opp, place)` is `true` iff at least one living unit pair exists between `StackSubtree(mover)` and `StackSubtree(opp)` and every such pair is recorded.
+- **Figure Value**: `FV(u) = Species[u] × max(UnarmedValue, Melee×T.Melee + Archery×T.Archery + Cavalry×T.Cavalry) × (MoraleFactorFloor + (1 − MoraleFactorFloor) × Morale / 100)`.
+- **Strength**: `S = Σ Count(u) × FV(u) × (1 + TacticsBonusPerLevel × tactics)` over living units, recomputed each round.
+- **Kill Chance**: `KC(u) = clamp((ArmorImmune − EffArmor) / (ArmorImmune − 1), 0, 1)`, `EffArmor = Armor + (u on defender side ? dest.Place.Walls : 0)`. Walls may make defenders immune.
+- **Rounds** (up to `MaxRounds`, while both sides have living figures; all RNG via `Runner.rng` in this order):
+  1. `attHits = S_att × HitRate × (1 − HitVariance/2 + HitVariance × rng)`, then `defHits` likewise (both from pre-round strength).
+  2. Apply `attHits` to the defender, then `defHits` to the attacker: each living unit in side order receives `share = hits × Count(u) / sideCount`, loses `min(Count, floor(share × KC(u) + rng))` figures.
+  3. A unit reaching `Count == 0` dies (§3.4).
+  4. Each side's living units lose `round(MoraleLossPerLoss × killedThisRound / start)` morale.
+  5. Rout check (§3.5) for both sides; the battle ends after this round if either routs.
+- **Pursuit**: if exactly one side routed, the other deals `rollHits(S_winner) × PursuitHitMult × max(0, 1 − PursuitReductionPerLevel × loser.leadership)` hits to it (step 2 allocation), then every surviving unit of the routed side loses `RoutMoralePenalty` morale.
+- **Outcome**: `entered = !mover.Dead && !att.routed && (def has no living figures || def.routed || att.lost/att.start < def.lost/def.start)`. A side with `start == 0` has loss fraction `1`. The defender never moves; a blocked mover stays in its origin.
+- **Reports**: battle header (day, place, terrain, opponent, figure counts) to `mover` and `blocker`; per-unit `"Fought at <place> as <attacker|defender>: count <n>, morale <m>"` or `"Killed in battle at <place>"`; outcome line (`entered` / `entry blocked`, both sides' losses, `routed` flags) to `mover`, `blocker`, and `engine.log`; per-round numbers to `engine.log`.
+
+### 3.3 Morale & Rout (`LOCKED`)
+
+- A side routs after a round iff it has living figures and either `lost / start >= BreakLossFraction` or its figure-weighted average morale `< RoutMorale − RoutMoralePerLevel × leadership`.
+- Morale recovers only at End of Lune (see [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28)); low morale lowers figure value through `MoraleFactorFloor`.
+
+### 3.4 Death in Combat (`LOCKED`)
+
+- `Count = 0`, `Dead = true`, `StackParent = 0`. Applies to player characters too.
+- Its stack children (`StackChildren`) are spliced: `KindThing` children drop loose (`StackParent = 0`); other children move up to the dead unit's former `StackParent` (or `0`).
+- Its silver is lost until booty `[GAP G4.4]` is defined. Followers are released in End-of-Lune Phase 3b.
+
+### 3.5 Deferred Combat Rules
+
+- **Weekly same-place combat** `[GAP G7.1]`: waits on spotting; see [lifecycle.md](lifecycle.md#43-weekly-hooks--days-7-14-21-28-stubbed).
+- **Duels & Assassination** `[GAP G4.2]`: Martial or magical duels attempt to isolate a target unit from its stack.
+- **Capture & Prisoners** `[GAP G4.5]`: `USE`ing a combat skill against an individual may capture them (`CaptiveOf`); doing so >1 time in a turn risks killing them. Prisoners attempt escape weekly.
+- **Booty** `[GAP G4.4]`: Victor automatically takes a share of defeated opponent's wealth (scaling with terrain and followers' loyalty); remainder goes to local peasants (later extractable via `TAX`/`PILLAGE`).
+- **Wounds** `[GAP G4.6]`: army combat kills figures and never adds `Wounds`.
 
 ---
 

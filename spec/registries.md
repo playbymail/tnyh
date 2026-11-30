@@ -181,9 +181,7 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G3.5` | `USE` per-skill dispatch table (params, costs, risks, effects) | [orders.md](orders.md#3-use) |
 | `G3.7` | `ARMOR` on `Place.Walls` (cost/timing once Place treasury exists) | [orders.md](orders.md#27-armor) |
 | `G3.8` | `TELL` protocol & Heroic Adventure interaction | [orders.md](orders.md#28-tell) |
-| `G4.1` | Land & naval combat formulas + per-Lune combat throttle state | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [state.md](state.md#unitdata-kind--unit) |
 | `G4.2` | Duels & assassination (isolating target from stack) | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
-| `G4.3` | Morale rout thresholds & recovery | [state.md](state.md#unitdata-kind--unit), [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
 | `G4.4` | Booty split between victor and local peasants | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
 | `G4.5` | Capture probability, multi-attack lethality, weekly escape, `EXECUTE` | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [orders.md](orders.md#24-execute) |
 | `G4.6` | Wound tracking, natural/`Medicine` healing, drowning checks | [state.md](state.md#unitdata-kind--unit), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |

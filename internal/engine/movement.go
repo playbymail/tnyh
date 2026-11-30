@@ -89,16 +89,17 @@ func (r *Runner) completeMoveOrAttack(e *model.Entity, order model.Order) {
 		return
 	}
 
-	// Check for opposing stacks in destination (§6.1, §9.3).
-	if blockerID, blocked := r.checkEncounter(e, dest.ID, order.Command == model.CmdAttack); blocked {
-		blocker := r.state.Entities[blockerID]
-		r.reports.LogEntity(e.ID, "Day %d: combat: not implemented (vs Entity %d %s); entry into %s [%d] blocked",
-			r.clock, blocker.ID, blocker.Name, dest.Name, dest.ID)
-		r.reports.LogEntity(blocker.ID, "Day %d: combat: not implemented (vs Entity %d %s attempting to enter %s [%d])",
-			r.clock, e.ID, e.Name, dest.Name, dest.ID)
-		r.reports.LogEngine("Day %d: combat: not implemented (%s [%d] vs %s [%d] at %s [%d])",
-			r.clock, e.Name, e.ID, blocker.Name, blocker.ID, dest.Name, dest.ID)
-		return
+	// Fight each opposing stack in destination, one battle at a time, until one blocks entry (spec/subroutines.md §3).
+	fought := make(map[model.EntityID]bool)
+	for {
+		blockerID, blocked := r.checkEncounter(e, dest.ID, order.Command == model.CmdAttack, fought)
+		if !blocked {
+			break
+		}
+		fought[blockerID] = true
+		if !r.resolveCombat(e, r.state.Entities[blockerID], dest) {
+			return
+		}
 	}
 
 	// Move entire stack into destination.
@@ -122,7 +123,9 @@ func (r *Runner) completeMoveOrAttack(e *model.Entity, order model.Order) {
 	}
 }
 
-func (r *Runner) checkEncounter(mover *model.Entity, destID model.EntityID, isAttack bool) (model.EntityID, bool) {
+// checkEncounter returns the lowest-ID opposing stack root in destID that triggers combat with mover,
+// skipping roots already fought on this arrival and stacks throttled for this Lune (spec/subroutines.md §3).
+func (r *Runner) checkEncounter(mover *model.Entity, destID model.EntityID, isAttack bool, fought map[model.EntityID]bool) (model.EntityID, bool) {
 	moverLord := r.state.UltimateLord(mover.ID)
 	seenRoots := make(map[model.EntityID]bool)
 	var roots []model.EntityID
@@ -139,7 +142,10 @@ func (r *Runner) checkEncounter(mover *model.Entity, destID model.EntityID, isAt
 
 	for _, rootID := range roots {
 		opp := r.state.Entities[rootID]
-		if opp == nil || opp.Kind == model.KindThing || opp.IsDead() {
+		if opp == nil || opp.Kind == model.KindThing || opp.IsDead() || fought[rootID] {
+			continue
+		}
+		if r.throttled(mover.ID, rootID, destID) {
 			continue
 		}
 		oppLord := r.state.UltimateLord(rootID)

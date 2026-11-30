@@ -88,7 +88,7 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 | `Armor` | `armor` | `int` | `1..9` standard; bosses may exceed `9` (e.g. `11`) | `LOCKED` | `1..3` Light, `4..6` Medium, `7..9` Heavy |
 | `Silver` | `silver` | `int` | `>= 0` | `LOCKED` | Silver pennies held |
 | `Skills` | `skills` | `map[SkillID]int` | `0..10` (missing = `0`) | `LOCKED` | Skill proficiency levels |
-| `Morale` | `morale` | `int` | `0..100` (default `75`) | `LOCKED` (range/desertion) / `GAP G4.3` (rout/recovery) | Decremented by desertion; combat rout/recovery deferred |
+| `Morale` | `morale` | `int` | `0..100` (default `75`) | `LOCKED` | Lowered by desertion, combat losses, rout, and unpaid upkeep; scales combat value; recovers at End of Lune (see [subroutines.md](subroutines.md#33-morale--rout-locked)) |
 | `Wounds` | `wounds` | `int` | `>= 0` | `GAP G4.6` | Wound tracking & healing rules deferred |
 | `CaptiveOf` | `captive_of` | `EntityID` | `0` or captor `EntityID` | `GAP G4.5` | Prisoner state; weekly escape & `EXECUTE` deferred |
 | `IsPlayer` | `is_player` | `bool` | `false` | `LOCKED` | Primary PC flag; immune to `PERSUADE`/`TERRORIZE` coercion; cannot `RECRUIT` |
@@ -100,7 +100,6 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 
 - **Undeclared / Deferred Unit State**:
   - `[GAP G7.2]` `Decay / BindingState` for summoned Demons and Necromancy Undead (mentioned in original rules; not yet a struct field).
-  - `[GAP G4.1]` Per-Lune combat throttle map (a unit fights a specific enemy at most once per Lune per province via movement).
 
 #### `VehicleData` (`Kind == "vehicle"`)
 

@@ -18,17 +18,18 @@ All mistakes, bugs, and random rule changes should be blamed on me.
 - **Unified Entity Model**:
   `Place`, `Unit`, `Vehicle`, `Thing`, and `Event` entities with separate Control (`Lord`, max 5 direct subordinates) and Stack (`StackParent`) hierarchies.
 - **Orders**:
-  - Movement & Idle: `HOLD`, `WAIT`, `MOVE` (including multi-direction chaining), `ATTACK` (encounter trigger)
+  - Movement & Idle: `HOLD`, `WAIT`, `MOVE` (including multi-direction chaining), `ATTACK` (land & naval battles with terrain, armor, walls, tactics, rout & pursuit, once-per-Lune throttle)
   - Stacking & Inventory: `JOIN`, `DROP`, `TAKE`, non-top movement desertion
   - Control & Diplomacy: `DECLARE`, `GARRISON`, `SWEAR`, `PERSUADE` (with same-day faction batching), `TERRORIZE` (with garrison trigger & population loss)
   - Unit Lifecycle & Economy: `PAY`, `FORM` (with order delegation and `Names:` assignment), `RECRUIT`, `WORK` (skill-based income & risk), `TAX`/`PILLAGE` (with provincial economic damage)
   - Training: `STUDY` (skill acquisition), `ARMOR` (unit armor rating changes)
   - Exploration & Ingestion: `EXPLORE`, `CANCEL`, new character design loader (`characters/*.json`)
-- **End-of-Lune Economy**: Monthly unit upkeep with downward stack silver flow, non-payment penalties, mercenary salaries & contract expiry, and provincial damage recovery.
+- **End-of-Lune Economy**: Morale recovery, monthly unit upkeep with downward stack silver flow, non-payment penalties, mercenary salaries & contract expiry, and provincial damage recovery.
+- **Playtest Tuning**: Every combat, rout, and morale-recovery number lives in one table, `CombatTuning` in [`internal/engine/combat_rules.go`](internal/engine/combat_rules.go), mirrored in [spec/subroutines.md §3.1](spec/subroutines.md#31-combat-tuning-table-locked-names-values-tunable).
 - **Validation & Persistence**: Immutable per-turn JSON snapshots (`meta.json`, `map.json`, `entities.json`) with structural, referential, and cycle invariant checking (`validate`).
 
 ### Stubbed / Planned
-- Combat resolution, duels, capture/prisoners (`EXECUTE`), and weekly spotting/escape checks
+- Duels, capture/prisoners (`EXECUTE`), booty, wounds, and weekly spotting/combat/escape checks
 - Skill actions (`USE`), `FOLLOW`, `TELL`, `ARMOR` on `Place` walls
 - Bazaar markets (`BUY`, `SELL`) and magic/decay subsystems
 

@@ -25,6 +25,7 @@ type Runner struct {
 	reports      *ReportBook
 	clock        int
 	pendingNames map[model.EntityID][]string
+	throttle     map[throttleKey]bool // unit pairs that fought via movement this Lune
 }
 
 // RunTurn ingests new characters and player orders, simulates days 0..28,
@@ -41,6 +42,7 @@ func RunTurn(state *model.State, newChars []orders.CharacterDesign, orderFiles [
 		reports:      NewReportBook(),
 		clock:        0,
 		pendingNames: make(map[model.EntityID][]string),
+		throttle:     make(map[throttleKey]bool),
 	}
 
 	r.reports.LogEngine("=== Turn %d (Year %d, Lune %d) START ===", state.Meta.Turn, state.Meta.Year, state.Meta.Lune)

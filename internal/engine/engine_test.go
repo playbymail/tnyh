@@ -88,8 +88,9 @@ func TestDesertionReParentsChildrenAndDropsMorale(t *testing.T) {
 	if s.Entities[103].Location != 2 || s.Entities[103].StackParent != 101 {
 		t.Fatalf("rearguard state wrong: loc=%d parent=%d", s.Entities[103].Location, s.Entities[103].StackParent)
 	}
-	if s.Entities[101].Unit.Morale != 55 || s.Entities[103].Unit.Morale != 55 {
-		t.Fatalf("expected morale 55 on remaining stack, got leader=%d rearguard=%d",
+	// 75 - 20 desertion = 55, then +10 End-of-Lune morale recovery = 65.
+	if s.Entities[101].Unit.Morale != 65 || s.Entities[103].Unit.Morale != 65 {
+		t.Fatalf("expected morale 65 on remaining stack, got leader=%d rearguard=%d",
 			s.Entities[101].Unit.Morale, s.Entities[103].Unit.Morale)
 	}
 	if !strings.Contains(res.PlayerReports[101], "deserted the stack") {
@@ -97,7 +98,7 @@ func TestDesertionReParentsChildrenAndDropsMorale(t *testing.T) {
 	}
 }
 
-func TestOceanMovementAndCombatStub(t *testing.T) {
+func TestOceanMovementAndBlockedEntry(t *testing.T) {
 	s := makeTestWorld()
 	s.Entities[101] = &model.Entity{
 		ID: 101, Name: "Landlubber", Kind: model.KindUnit, Location: 2, DefaultAttitude: model.AttitudeNeutral,
@@ -108,7 +109,8 @@ func TestOceanMovementAndCombatStub(t *testing.T) {
 		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Morale: 75, IsPlayer: true},
 	}
 
-	// Try West (Ocean -> fails immediately), falls through to East (Hills -> blocked by hostile Enemy combat stub).
+	// Try West (Ocean -> fails immediately), falls through to East (Hills -> battle with hostile Enemy).
+	// Neither side has combat skills, so neither loses proportionally more and entry is blocked.
 	pf, err := orders.ParseOrderFile(101, "Entity 101, Landlubber\nOrders: 2\nmove 7\nmove 3\n")
 	if err != nil {
 		t.Fatal(err)
@@ -125,8 +127,8 @@ func TestOceanMovementAndCombatStub(t *testing.T) {
 	if !strings.Contains(rep, "cannot enter Ocean") {
 		t.Fatalf("expected ocean failure in report:\n%s", rep)
 	}
-	if !strings.Contains(rep, "combat: not implemented") {
-		t.Fatalf("expected combat stub in report:\n%s", rep)
+	if !strings.Contains(rep, "Battle outcome at Hills [3]: entry blocked") {
+		t.Fatalf("expected blocked battle in report:\n%s", rep)
 	}
 }
 

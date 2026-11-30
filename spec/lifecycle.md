@@ -33,7 +33,7 @@ RunTurn(state, newChars, orderFiles):
 
   Day 28 (End-of-Lune):
     Phase 1: Market Clearing & Price Updates           [STUBBED]
-    Phase 2: Monthly Upkeep, Mercenaries & Recovery    [LOCKED]
+    Phase 2: Morale, Upkeep, Mercenaries & Recovery    [LOCKED]
     Phase 3: Magic/Undead Decay, Healing & Drowning    [STUBBED]
     Phase 3b: ReleaseDeadLordSubordinates()            [LOCKED]
     Phase 4: End-of-Lune Observations & Report Build   [LOCKED]
@@ -122,7 +122,7 @@ Repeats up to `MaxZeroDayPasses` (`1000`):
 ### 4.3 Weekly Hooks — Days 7, 14, 21, 28 (`STUBBED`)
 
 Run in Step 2 of the day loop when `clock % 7 == 0`:
-1. **Weekly Spotting & Combat Check** (`STUBBED` / `[GAP G4.1, G7.1]`): Logs `"weekly spotting/combat check: not implemented"`. Intended to run spotting and trigger combat between opposing forces occupying the same place.
+1. **Weekly Spotting & Combat Check** (`STUBBED` / `[GAP G7.1]`): Logs `"weekly spotting/combat check: not implemented"`. Intended to run spotting and trigger `ResolveCombat` (see [subroutines.md](subroutines.md#32-resolvecombatmover-blocker-dest---entered-locked)) between opposing forces occupying the same place.
 2. **Weekly Prisoner Escape Check** (`STUBBED` / `[GAP G4.5]`): Logs `"weekly prisoner escape check: not implemented"`. Intended to roll automatic weekly escape attempts for entities with `CaptiveOf != 0`.
 3. **Weekly Armor Retraining** (`LOCKED` via `ARMOR` 7-day steps): Unit armor upgrades execute as sequential `7`-day retraining steps directly in the timed-order loop (see [orders.md](orders.md#27-armor)); `Place.Walls` adjustment remains deferred (`[GAP G3.7]`).
 
@@ -133,7 +133,9 @@ Executed in strict phase order after the day loop reaches `clock == 28`:
 1. **Phase 1 — Economic / Market Clearing** (`STUBBED` / `[GAP G6.5]`):
    - Currently logs `"market clearing & price updates: not implemented"`.
    - Intended: clear all pending `BUY` bids and `SELL` offers, execute bazaar trades, update market prices and provincial production/consumption based on supply, demand, and provincial economic health.
-2. **Phase 2 — Monthly Upkeep, Mercenary Salaries & Provincial Recovery** (`LOCKED`):
+2. **Phase 2 — Morale Recovery, Monthly Upkeep, Mercenary Salaries & Provincial Recovery** (`LOCKED`):
+   - **Morale Recovery** (first, so unpaid-upkeep penalties stand; iterates `SortedEntityIDs()` ascending):
+     - For each living `KindUnit` with `Morale < DefaultMorale (75)`: `Morale = min(DefaultMorale, Morale + MoraleRecovery + MoraleRecoveryPerLevel × StackRoot(e).SkillLevel(Military Leadership))` (tuning in [subroutines.md](subroutines.md#31-combat-tuning-table-locked-names-values-tunable)).
    - **Unit Upkeep Payment** (iterates `SortedEntityIDs()` ascending):
      - Applies to every living `KindUnit` with `!IsIllusion` (including `IsPlayer` characters).
      - `due = UnitMonthlyUpkeep(e)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)): `MercenarySalary` (if `> 0`) or `2 * MonthlyMaintenanceCost(e)` for `IsMercenary`, else `MonthlyMaintenanceCost(e)`.

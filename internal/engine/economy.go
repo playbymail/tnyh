@@ -46,9 +46,12 @@ func GovernanceSkillLevel(actor *model.Entity, terrain model.TerrainID) int {
 	return max(primary, adminHalf)
 }
 
-// runEndOfLunePhase2 executes End-of-Lune Phase 2: monthly upkeep, downward stack flow,
+// runEndOfLunePhase2 executes End-of-Lune Phase 2: morale recovery, monthly upkeep, downward stack flow,
 // unpaid penalties, mercenary contract expiry, and provincial damage recovery (spec/lifecycle.md §4.4).
 func (r *Runner) runEndOfLunePhase2() {
+	// 0. Morale recovery (before upkeep, so unpaid penalties stand).
+	r.runMoraleRecovery()
+
 	// 1. Unit monthly upkeep & downward stack silver flow.
 	for _, id := range r.state.SortedEntityIDs() {
 		e := r.state.Entities[id]
