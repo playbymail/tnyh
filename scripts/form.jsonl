@@ -1,0 +1,40 @@
+# FORM (spec/orders.md §4, spec/subroutines.md §6): cost, silver grants, delegated orders, names, and failures.
+# Entity IDs 2, 3, and 101 exist, so new units get 102, then 103.
+{"do":"world","seed":4,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":101,"name":"Founder","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":2000,"morale":75,"is_player":true}}}
+// 1. Armor 1 costs 500; grant 300; hand the next 2 orders (drop, move 3) to the new unit, which runs them itself.
+// 2. Armor 9 costs 500 + 8 x 100 / 8 = 600; asks to grant 5000 but only the remaining 600 is left.
+//    Its "Scouts" name is taken by now, so it falls back to "Unit 103".
+// 3. With 0 silver the next form fails and discards the 1 order meant for its child (hold).
+// 4. Horses cannot be formed.
+{"do":"orders","player":101,"lines":["Entity 101, Founder","Orders: 7","form 1 0 300 2","drop","move 3","form 9 0 5000 0","form 1 0 0 1","hold","form 1 1 0 0","","Names:","101 Scouts","101 Scouts"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"101: Day 0: Formed Scouts [102] (1 Human, armor 1, cost 500 silver, granted 300 silver, 2 delegated order(s))"}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Formed under Founder [101] with 300 silver"}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Left stack under entity 101"}
+{"do":"assert_report","player":101,"contains":"102: Day 14: Arrived in Hills [3]"}
+{"do":"assert_report","player":101,"lacks":"deserted the stack"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: FORM name \"Scouts\" already in use; assigned default name"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Formed Unit 103 [103] (1 Human, armor 9, cost 600 silver, granted 600/5000 silver, 0 delegated order(s))"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: FORM failed: insufficient silver for formation cost (have 0, need 500) (discarded 1 delegated order(s))"}
+{"do":"assert_report","player":101,"lacks":"Held position"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: FORM failed: species Horse [1] cannot be formed"}
+
+// New units: Indifferent loyalty 45, morale 75, Human, one figure, serving and (until DROP) stacked under the founder.
+// Silver after End-of-Lune upkeep (armor x 1 figure).
+{"do":"assert_entity","id":102,"location":3,"lord":101,"stack_parent_id":0,"loyalty":45,"count":1,"armor":1,"silver":299}
+{"do":"assert_entity","id":103,"location":2,"lord":101,"stack_parent_id":101,"loyalty":45,"count":1,"armor":9,"silver":591,"morale":75}
+{"do":"assert_entity","id":101,"silver":0}
+
+// A lord with 5 direct subordinates cannot form a sixth.
+{"do":"entity","entity":{"id":104,"name":"Kid1","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":10,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Kid2","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":10,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Kid3","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":10,"morale":75}}}
+{"do":"entity","entity":{"id":101,"name":"Founder","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"orders","player":101,"lines":["Entity 101, Founder","Orders: 1","form 1 0 0 0"]}
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: FORM failed: already have maximum 5 direct subordinates"}
+{"do":"assert_meta","turn":2}

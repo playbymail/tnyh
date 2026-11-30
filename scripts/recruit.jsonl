@@ -1,0 +1,30 @@
+# RECRUIT (spec/orders.md §4): cost per recruit, the owned-place discount, the population cap, partial pay, and failures.
+# req = 5 + armor + 15 x L^2 per non-magic skill; owned place: req x 4/5. popCap = max(1, population / 20).
+{"do":"world","seed":6,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Farmland","kind":"place","lord":101,"loyalty":50,"place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":3,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Wilds","kind":"place","loyalty":40,"place":{"terrain":3,"population":100,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":101,"name":"Marshal","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+// Militia: req = 5 + 2 + 15 = 22, owned 17. 1000 offered for 20: 50 each covers it, so all 20 join for the full 1000.
+{"do":"entity","entity":{"id":102,"name":"Militia","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":2,"silver":2000,"morale":75,"skills":{"13":1}}}}
+// Woodsmen: req = 5 + 1 = 6, not owned. popCap = 100 / 20 = 5, so 5 of 50 join; pay is pro rata, 300 x 5 / 50 = 30.
+{"do":"entity","entity":{"id":103,"name":"Woodsmen","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":5,"armor":1,"silver":300,"morale":75}}}
+// Archers: req = 5 + 3 + 15 x 4 = 68, owned 54. 200 offered buys 3; 20 each is under req, so they pay 3 x 54 = 162.
+{"do":"entity","entity":{"id":104,"name":"Archers","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":3,"silver":500,"morale":75,"skills":{"2":2}}}}
+{"do":"entity","entity":{"id":105,"name":"Ghouls","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"species":2,"count":5,"armor":1,"silver":500,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 101, Marshal","Orders: 1","recruit 5 100","","Entity 102, Militia","Orders: 1","recruit 20 1000","","Entity 103, Woodsmen","Orders: 1","recruit 50 300","","Entity 104, Archers","Orders: 1","recruit 10 200","","Entity 105, Ghouls","Orders: 1","recruit 5 100"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"102: Day 0: Began RECRUIT seeking up to 20 recruits in Farmland [2] (offering 1000 silver, 14 days)"}
+{"do":"assert_report","player":101,"contains":"102: Day 14: Recruited 20 of 20 sought in Farmland [2] for 1000 silver (unit size now 30, remaining silver 1000)"}
+{"do":"assert_report","player":101,"contains":"103: Day 14: Recruited 5 of 50 sought in Wilds [3] for 30 silver (unit size now 10, remaining silver 270)"}
+{"do":"assert_report","player":101,"contains":"104: Day 14: Recruited 3 of 10 sought in Farmland [2] for 162 silver (unit size now 8, remaining silver 338)"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: RECRUIT failed: player characters cannot recruit additional members"}
+{"do":"assert_report","player":101,"contains":"105: Day 0: RECRUIT failed: Undead units cannot recruit"}
+// Recruits come out of the local population: Farmland 2000 - 20 - 3, Wilds 100 - 5.
+{"do":"assert_report","engine_log":true,"contains":"Archers [104] recruited 3/10 in Farmland [2] (spent=162, req=54, count=8, pop=1977)"}
+{"do":"assert_report","engine_log":true,"contains":"Woodsmen [103] recruited 5/50 in Wilds [3] (spent=30, req=6, count=10, pop=95)"}
+// Upkeep is paid on the new size: Militia (2 + 1 x 2) x 30 = 120, Woodsmen 1 x 10, Archers (3 + 2 x 3) x 8 = 72.
+{"do":"assert_entity","id":102,"count":30,"silver":880}
+{"do":"assert_entity","id":103,"count":10,"silver":260}
+{"do":"assert_entity","id":104,"count":8,"silver":266}
+{"do":"assert_entity","id":105,"count":5}

@@ -1,0 +1,41 @@
+# PAY (spec/orders.md §4): amounts, the MoneyLeft floor, "pay everything", failures, and the mercenary rule.
+# Every unit has armor 1 and no skills, so upkeep is 1 silver a figure (2 for mercenaries).
+{"do":"world","seed":3,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":101,"name":"Paymaster","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":102,"name":"Ann","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Bo","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":104,"name":"Cy","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Faraway","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":100,"morale":75}}}
+// Two mercenaries of the same force (106 serves 101, 107 serves 106).
+{"do":"entity","entity":{"id":106,"name":"Sellsword","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":500,"morale":75,"is_mercenary":true,"mercenary_salary":2,"contract_lunes":5}}}
+{"do":"entity","entity":{"id":107,"name":"Hireling","kind":"unit","location":2,"lord":106,"loyalty":70,"unit":{"count":1,"armor":1,"silver":0,"morale":75,"is_mercenary":true,"mercenary_salary":2,"contract_lunes":5}}}
+{"do":"orders","player":101,"lines":["Entity 101, Paymaster","Orders: 8","pay 102 1000","pay 103 3000 2500","pay 104 9999","pay 104 0 2000","pay 104 100 2000","pay 105 10","pay 101 10","pay 2 10","","Entity 106, Sellsword","Orders: 2","pay 101 50","pay 107 200"]}
+{"do":"run"}
+
+// 5000 -> 4000.
+{"do":"assert_report","player":101,"contains":"101: Day 0: Paid 1000 silver to Ann [102] (remaining 4000 silver)"}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Received 1000 silver from Paymaster [101] (now 1100 silver)"}
+// Keeping 2500 of 4000 leaves only 1500 of the 3000 asked.
+{"do":"assert_report","player":101,"contains":"101: Day 0: Paid 1500 silver to Bo [103] (reduced from 3000 to keep 2500 silver)"}
+// Without a floor, asking for more than you have fails outright.
+{"do":"assert_report","player":101,"contains":"101: Day 0: PAY 104 failed: insufficient silver (have 2500, need 9999)"}
+// Money 0 means "all of it", here down to the 2000 floor.
+{"do":"assert_report","player":101,"contains":"101: Day 0: Paid 500 silver to Cy [104] (reduced from 2500 to keep 2000 silver)"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: PAY Cy [104]: transferred 0 silver (retained 2000, minimum 2000)"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: PAY 105 failed: recipient is not in your location"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: PAY 101 failed: cannot pay self"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: PAY 2 failed: invalid recipient"}
+// Mercenaries may pay only mercenaries of their own force.
+{"do":"assert_report","player":101,"contains":"106: Day 0: PAY 101 failed: mercenaries may only pay other mercenaries from the same force"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: Paid 200 silver to Hireling [107] (remaining 300 silver)"}
+
+// Final silver after End-of-Lune upkeep.
+{"do":"assert_entity","id":101,"silver":1999}
+{"do":"assert_entity","id":102,"silver":1099}
+{"do":"assert_entity","id":103,"silver":1599}
+{"do":"assert_entity","id":104,"silver":599}
+{"do":"assert_entity","id":105,"silver":99}
+{"do":"assert_entity","id":106,"silver":298}
+{"do":"assert_entity","id":107,"silver":198}
