@@ -51,6 +51,7 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/battle.jsonl`: a host marches into hostile hills, wins, and loots the field.
 - `scripts/movement.jsonl`: travel times by unit class, multi-direction `MOVE`, sub-locations, ocean entry, and failed moves.
 - `scripts/stacking.jsonl`: `JOIN`, a stack moving at its slowest member's pace, `TAKE`, desertion, and `DROP`.
+- `scripts/vehicles.jsonl`: ships setting a stack's pace and carrying it onto the Ocean, a vehicle leading a stack, a ship's silver paying its crew, `base_days` exits, heavy goods, and a naval battle with Naval Tactics.
 - `scripts/pay.jsonl`: `PAY` amounts, the `MoneyLeft` floor, paying everything, failures, and the mercenary rule.
 - `scripts/form.jsonl`: `FORM` cost and grants, delegated orders, `Names:` and default names, discarded orders on failure, and the subordinate cap.
 - `scripts/recruit.jsonl`: `RECRUIT` cost per recruit, the owned-place discount, the population cap, partial pay, and failures.

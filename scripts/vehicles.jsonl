@@ -1,0 +1,78 @@
+# Vehicles and travel-time overrides (spec/subroutines.md §1, §3.2, spec/orders.md §1).
+# Travel time: a sub-location exit is 7 days; else an exit's base_days; else a vehicle in the stack sets the pace;
+# else the slowest member. Any vehicle lets its stack onto the Ocean.
+# Map: Port has Sea to the east, Highway (base_days 3) to the west, Strait to the north, Fields to the south.
+{"do":"world","seed":22,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Port","kind":"place","place":{"terrain":2,"population":3000,"exits":[{"direction":3,"name":"East","terrain":1,"dest_id":4},{"direction":7,"name":"West","terrain":2,"dest_id":3,"base_days":3},{"direction":1,"name":"North","terrain":1,"dest_id":6},{"direction":5,"name":"South","terrain":2,"dest_id":8}]}}}
+{"do":"entity","entity":{"id":3,"name":"Highway","kind":"place","place":{"terrain":2,"population":100,"exits":[{"direction":3,"name":"East","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":4,"name":"Sea","kind":"place","place":{"terrain":1,"exits":[{"direction":3,"name":"East","terrain":2,"dest_id":5},{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":5,"name":"Isle","kind":"place","place":{"terrain":2,"population":200,"exits":[{"direction":7,"name":"West","terrain":1,"dest_id":4}]}}}
+{"do":"entity","entity":{"id":6,"name":"Strait","kind":"place","place":{"terrain":1,"exits":[{"direction":5,"name":"South","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":8,"name":"Fields","kind":"place","place":{"terrain":2,"population":500,"exits":[{"direction":1,"name":"North","terrain":2,"dest_id":2}]}}}
+
+// Ada's stack: Ada > ship Swift (10 days) > Crew (heavy infantry, 28 days) > Cargo (heavy goods, 28 days).
+// The ship sets the pace, so the stack sails Port -> Sea -> Isle in 10 days a leg. The Crew owe 90 upkeep with
+// no silver; the ship's hold pays it.
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":401,"name":"Swift","kind":"vehicle","location":2,"lord":101,"stack_parent_id":101,"vehicle":{"travel_days":10,"silver":500}}}
+{"do":"entity","entity":{"id":102,"name":"Crew","kind":"unit","location":2,"lord":101,"loyalty":70,"stack_parent_id":401,"unit":{"count":10,"armor":9,"silver":0,"morale":75}}}
+{"do":"entity","entity":{"id":402,"name":"Cargo","kind":"thing","location":2,"stack_parent_id":102,"thing":{"commodity_id":40,"count":5,"travel_days":28}}}
+// A vehicle can lead a stack and take orders: the Barge (21 days) carries its owner, Bo.
+{"do":"entity","entity":{"id":104,"name":"Bo","kind":"unit","location":2,"stack_parent_id":403,"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":403,"name":"Barge","kind":"vehicle","location":2,"lord":104,"vehicle":{"travel_days":21}}}
+// Cara's units: heavy infantry on the base_days Highway; light cavalry slowed by heavy grain; light cavalry with a portable item.
+{"do":"entity","entity":{"id":301,"name":"Cara","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":106,"name":"Ironclad","kind":"unit","location":2,"lord":301,"loyalty":70,"unit":{"count":1,"armor":9,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":107,"name":"Carter","kind":"unit","location":2,"lord":301,"loyalty":70,"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"skills":{"3":1}}}}
+{"do":"entity","entity":{"id":405,"name":"Grain","kind":"thing","location":2,"stack_parent_id":107,"thing":{"commodity_id":41,"count":20,"travel_days":21}}}
+{"do":"entity","entity":{"id":108,"name":"Rider","kind":"unit","location":2,"lord":301,"loyalty":70,"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"skills":{"3":1}}}}
+{"do":"entity","entity":{"id":406,"name":"Satchel","kind":"thing","location":2,"stack_parent_id":108,"thing":{"portable":true}}}
+// The Admiral (Naval Tactics 3, Military Tactics 5, Melee 2) sails into the Strait, held by Redbeard's pirates.
+// Everyone in that fight wears armor 9, so nobody can die: neither side loses more, and entry is blocked.
+{"do":"entity","entity":{"id":109,"name":"Admiral","kind":"unit","location":2,"unit":{"count":1,"armor":9,"silver":1000,"morale":75,"is_player":true,"skills":{"16":3,"15":5,"13":2}}}}
+{"do":"entity","entity":{"id":407,"name":"Flagship","kind":"vehicle","location":2,"lord":109,"stack_parent_id":109,"vehicle":{"travel_days":7}}}
+{"do":"entity","entity":{"id":110,"name":"Marines","kind":"unit","location":2,"lord":109,"loyalty":70,"stack_parent_id":407,"unit":{"count":10,"armor":9,"silver":1000,"morale":75,"skills":{"13":2}}}}
+{"do":"entity","entity":{"id":201,"name":"Redbeard","kind":"unit","location":6,"default_attitude":3,"unit":{"count":10,"armor":9,"silver":1000,"morale":75,"is_player":true,"skills":{"13":2}}}}
+{"do":"entity","entity":{"id":408,"name":"Black Gull","kind":"vehicle","location":6,"lord":201,"stack_parent_id":201,"vehicle":{"travel_days":7}}}
+{"do":"orders","player":101,"lines":["Entity 101, Ada","Orders: 1","move 3 3"]}
+{"do":"orders","player":104,"lines":["Entity 403, Barge","Orders: 1","move 3"]}
+{"do":"orders","player":301,"lines":["Entity 106, Ironclad","Orders: 1","move 7","","Entity 107, Carter","Orders: 1","move 5","","Entity 108, Rider","Orders: 1","move 5"]}
+{"do":"orders","player":109,"lines":["Entity 109, Admiral","Orders: 1","move 1"]}
+{"do":"run"}
+
+// --- The ship sets the pace, and the whole stack goes along ---
+{"do":"assert_report","player":101,"contains":"101: Day 0: Began MOVE toward Sea [4] (10 days)"}
+{"do":"assert_report","player":101,"contains":"101: Day 10: Arrived in Sea [4]"}
+{"do":"assert_report","player":101,"contains":"101: Day 20: Arrived in Isle [5]"}
+{"do":"assert_report","player":101,"contains":"102: Day 20: Moved with Ada [101] to Isle [5]"}
+{"do":"assert_entity","id":401,"location":5,"stack_parent_id":101}
+{"do":"assert_entity","id":102,"location":5,"stack_parent_id":401}
+{"do":"assert_entity","id":402,"location":5,"stack_parent_id":102}
+// The ship's hold pays the Crew's 90 (armor 9 x 10 figures).
+{"do":"assert_report","player":101,"contains":"401: End of Lune: Paid 90 silver down stack for Crew [102] upkeep"}
+{"do":"assert_entity","id":401,"silver":410}
+{"do":"assert_report","player":104,"contains":"403: Day 0: Began MOVE toward Sea [4] (21 days)"}
+{"do":"assert_report","player":104,"contains":"104: Day 21: Moved with Barge [403] to Sea [4]"}
+{"do":"assert_entity","id":104,"location":4,"stack_parent_id":403}
+
+// --- Travel-time overrides on land ---
+// base_days beats the 28 days of heavy infantry.
+{"do":"assert_report","player":301,"contains":"106: Day 0: Began MOVE toward Highway [3] (3 days)"}
+{"do":"assert_report","player":301,"contains":"106: Day 3: Arrived in Highway [3]"}
+// Heavy goods slow light cavalry from 7 days to the grain's 21; a portable item does not.
+{"do":"assert_report","player":301,"contains":"107: Day 0: Began MOVE toward Fields [8] (21 days)"}
+{"do":"assert_entity","id":405,"location":8,"stack_parent_id":107}
+{"do":"assert_report","player":301,"contains":"108: Day 0: Began MOVE toward Fields [8] (7 days)"}
+{"do":"assert_entity","id":406,"location":8}
+
+// --- A naval battle on arrival ---
+{"do":"assert_report","player":109,"contains":"109: Day 7: Naval battle at Strait [6] (Ocean): attacking Redbeard [201] (11 vs 10 figures)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Naval battle at Strait [6] (Ocean): defending against Admiral [109] (10 vs 11 figures)"}
+// At sea the stack top's Naval Tactics counts (3), not its Military Tactics (5).
+{"do":"assert_report","engine_log":true,"contains":"Day 7: Naval battle at Strait [6] (Ocean): Admiral [109] (11 fig, tactics 3) vs Redbeard [201] (10 fig, tactics 0, walls 0)"}
+// Strength = figures x Melee x morale factor (0.5 + 0.5 x 75/100) x (1 + 0.1 x tactics):
+// 11 x 2 x 0.875 x 1.3 = 25.0 against 10 x 2 x 0.875 = 17.5.
+{"do":"assert_report","engine_log":true,"contains":"Day 7:   round 1: strength 25.0 vs 17.5"}
+{"do":"assert_report","player":109,"contains":"109: Day 7: Battle outcome at Strait [6]: entry blocked (attacker lost 0/11 figures, defender lost 0/10 figures)"}
+{"do":"assert_entity","id":109,"location":2}
+{"do":"assert_entity","id":110,"location":2,"count":10}
