@@ -1,0 +1,64 @@
+# New character designs (spec/io.md §2, spec/lifecycle.md §4.1): IDs, start locations, starting silver, and every
+# validation rule. Starting silver is 8000, or 4000 if any skill is 9 or more. Upkeep is armor x (1 + 25 skill points).
+# A bad design aborts the whole turn: nothing from it, not even the good designs, reaches the world.
+{"do":"world","seed":19,"capital":1}
+{"do":"entity","entity":{"id":1,"name":"Keep","kind":"place","place":{"terrain":10,"population":500,"exits":[{"direction":1,"name":"Out","terrain":2,"dest_id":3,"is_sublocation":true}]}}}
+{"do":"entity","entity":{"id":4,"name":"Market","kind":"place","place":{"terrain":9,"population":4000}}}
+{"do":"entity","entity":{"id":3,"name":"Moor","kind":"place","place":{"terrain":2,"population":800,"exits":[{"direction":9,"name":"In","terrain":10,"dest_id":1,"is_sublocation":true}]}}}
+{"do":"entity","entity":{"id":101,"name":"Old Guard","kind":"unit","location":1,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+
+// Designs are checked when queued, before any turn runs.
+{"do":"character","design":{"name":" ","armor":1,"skills":{"13":10,"14":10,"15":5}},"expect_error":"character name is required"}
+{"do":"character","design":{"name":"X","armor":10,"skills":{"13":10,"14":10,"15":5}},"expect_error":"armor 10 must be between 1 and 9"}
+{"do":"character","design":{"name":"X","armor":1,"attitude":4,"skills":{"13":10,"14":10,"15":5}},"expect_error":"invalid attitude 4 (must be 1..3)"}
+{"do":"character","design":{"name":"X","armor":1,"skills":{"1":4,"2":4,"3":4,"4":4,"5":3,"6":3,"7":2,"8":1}},"expect_error":"8 skills exceeds maximum 7"}
+{"do":"character","design":{"name":"X","armor":1,"skills":{"99":10,"14":10,"15":5}},"expect_error":"invalid skill id 99"}
+{"do":"character","design":{"name":"X","armor":1,"skills":{"13":11,"14":10,"15":4}},"expect_error":"skill Melee level 11 must be between 1 and 10"}
+{"do":"character","design":{"name":"X","armor":1,"skills":{"13":10,"14":10,"15":4}},"expect_error":"skill points total 24, expected 25"}
+
+// Turn 0: four good designs, loaded in order.
+// Aric: no ID, so the next free one (102); no attitude, so Neutral; the capital by default; no skill above 8.
+{"do":"character","design":{"name":"Aric of Valen","armor":3,"skills":{"13":8,"15":6,"11":6,"19":5}}}
+// Brea: explicit ID 500 and place 3, Hostile, and a top skill of exactly 9, so 4000 silver.
+{"do":"character","design":{"id":500,"name":"Brea","armor":1,"attitude":3,"location_id":3,"skills":{"21":9,"6":8,"1":8}}}
+// Cato: a random start picks among cities only, and the Market is the only one. (With this seed, a pick among
+// all land places would land on the Moor instead.)
+{"do":"character","design":{"name":"Cato","armor":9,"start_location":"random","skills":{"13":10,"14":10,"15":5}}}
+// Dara: auto IDs continue past the explicit 500.
+{"do":"character","design":{"name":"Dara","armor":2,"start_location":"capital","skills":{"22":7,"4":6,"11":6,"20":6}}}
+// A new character with a known ID can take orders in its first turn; the design loads before the orders.
+{"do":"orders","player":500,"lines":["Entity 500, Brea","Orders: 1","hold"]}
+{"do":"run"}
+
+{"do":"assert_entity","id":102,"location":1,"lord":0,"count":1,"armor":3,"morale":75,"default_attitude":2,"silver":7922,"skills":{"13":8,"15":6,"11":6,"19":5}}
+{"do":"assert_entity","id":500,"location":3,"default_attitude":3,"silver":3974}
+{"do":"assert_entity","id":501,"location":4,"silver":3766}
+{"do":"assert_entity","id":502,"location":1,"silver":7948}
+{"do":"assert_report","player":102,"contains":"Player: Aric of Valen [102]"}
+{"do":"assert_report","player":102,"contains":"102: Setup: Created character Aric of Valen [102] with 8000 silver"}
+// New characters see their starting place with its exits.
+{"do":"assert_report","player":102,"contains":"102:         goes to Moor [3]"}
+{"do":"assert_report","player":500,"contains":"500: Setup: Created character Brea [500] with 4000 silver"}
+{"do":"assert_report","player":500,"contains":"500: Day 7: Held position in place 3"}
+{"do":"assert_report","engine_log":true,"contains":"Loaded new character Cato [501] at place 4 (silver=4000)"}
+
+// Turn 1: designs that pass the queue-time checks but not loading. Each run fails and changes nothing.
+{"do":"character","design":{"name":"ARIC OF VALEN","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"character name \"ARIC OF VALEN\" already exists (entity 102)"}
+{"do":"character","design":{"id":101,"name":"Usurper","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"entity id 101 already exists"}
+{"do":"character","design":{"name":"Ghost","armor":1,"location_id":101,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"explicit start location 101 is not a valid place"}
+{"do":"character","design":{"name":"Lunatic","armor":1,"start_location":"moon","skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"unknown start_location \"moon\""}
+// A good design queued ahead of a bad one is rolled back with it.
+{"do":"character","design":{"name":"Eda","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"character","design":{"name":"brea","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"already exists (entity 500)"}
+{"do":"show","id":503,"expect_error":"no entity 503"}
+{"do":"assert_meta","turn":1}
+// Queued alone, Eda loads.
+{"do":"character","design":{"name":"Eda","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run"}
+{"do":"assert_meta","turn":2}
+{"do":"assert_entity","id":503,"location":1,"silver":3974}

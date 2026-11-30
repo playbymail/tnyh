@@ -60,6 +60,7 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/garrison.jsonl`: `GARRISON` on and off, garrisons turning Hostile on `TERRORIZE` and `PILLAGE` (but not for allies), and the weekly attack that follows.
 - `scripts/terrorize.jsonl`: `TERRORIZE` power, the friendly loyalty ceiling, weakening and conversion, population loss, severity clamping, player-character immunity, and failures.
 - `scripts/explore.jsonl`: `EXPLORE` listing exits with the observer's travel times, exits shown on a first visit but not a return visit, and failures.
+- `scripts/characters.jsonl`: new character designs: automatic and explicit IDs, every start location mode, starting silver, every validation rule, and failed turns leaving the world unchanged.
 - `scripts/orders.jsonl`: timed orders and leftover queues carried into the next turn, `CANCEL` (with and without new orders, and ignored after an order), appending to a carried queue, and orders for another player's units.
 - `scripts/study.jsonl`: `STUDY` costs, durations that make success certain, study carried across turns, the Cavalry horse rule, and failures.
 - `scripts/armor.jsonl`: `ARMOR` free decreases, weekly paid steps up (free for unsworn player characters, 5x for Undead), kept partial progress, and failures.
