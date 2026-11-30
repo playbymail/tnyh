@@ -51,14 +51,14 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/battle.jsonl`: a host marches into hostile hills, wins, and loots the field.
 - `scripts/combat.jsonl`: who `MOVE` and `ATTACK` fight on arrival, walls, and the strength formula (terrain multipliers and Military Tactics), with fighters no hit can kill.
 - `scripts/movement.jsonl`: travel times by unit class, multi-direction `MOVE`, sub-locations, ocean entry, and failed moves.
-- `scripts/stacking.jsonl`: `JOIN`, a stack moving at its slowest member's pace, `TAKE`, desertion, and `DROP`.
+- `scripts/stacking.jsonl`: `JOIN`, a stack moving at its slowest member's pace, `TAKE` and its failures, desertion, and `DROP`.
 - `scripts/vehicles.jsonl`: ships setting a stack's pace and carrying it onto the Ocean, a vehicle leading a stack, a ship's silver paying its crew, `base_days` exits, heavy goods, and a naval battle with Naval Tactics.
 - `scripts/pay.jsonl`: `PAY` amounts, the `MoneyLeft` floor, paying everything, failures, and the mercenary rule.
 - `scripts/form.jsonl`: `FORM` cost and grants, delegated orders, `Names:` and default names, discarded orders on failure, and the subordinate cap.
 - `scripts/recruit.jsonl`: `RECRUIT` cost per recruit, the owned-place discount, the population cap, partial pay, and failures.
 - `scripts/declare.jsonl`: `DECLARE` default and explicit attitudes, failures, and how attitudes reach a lord's units and the other side's faction.
 - `scripts/swear.jsonl`: `SWEAR` moving a whole subtree, overflow to free agent, swearing to no one, cycle and Thing guards, and the mercenary rules.
-- `scripts/persuade.jsonl`: `PERSUADE` power, bribes, same-day batching, conversion with a vassal, player-character immunity, and failures.
+- `scripts/persuade.jsonl`: `PERSUADE` power, bribes, same-day batching, conversion with a vassal, conversion to a free agent when the persuader is full, player-character immunity, and failures.
 - `scripts/garrison.jsonl`: `GARRISON` on and off, garrisons turning Hostile on `TERRORIZE` and `PILLAGE` (but not for allies), and the weekly attack that follows.
 - `scripts/terrorize.jsonl`: `TERRORIZE` power, the friendly loyalty ceiling, weakening and conversion, population loss, severity clamping, player-character immunity, and failures.
 - `scripts/explore.jsonl`: `EXPLORE` listing exits with the observer's travel times, exits shown on a first visit but not a return visit, and failures.

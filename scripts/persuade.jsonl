@@ -20,7 +20,9 @@
 {"do":"entity","entity":{"id":205,"name":"Flatterer","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
 {"do":"entity","entity":{"id":206,"name":"Bungler","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
 {"do":"entity","entity":{"id":207,"name":"Distant","kind":"unit","location":3,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
-{"do":"orders","player":101,"lines":["Entity 102, Courtier","Orders: 1","persuade 103 11","","Entity 104, Envoy","Orders: 1","persuade 202 4 250","","Entity 105, Agent","Orders: 1","persuade 202","","Entity 106, Tempter","Orders: 1","persuade 203"]}
+// Drifter (loyalty 1) is persuaded over by Ada herself, but Ada already has 5 vassals, so it goes free instead.
+{"do":"entity","entity":{"id":208,"name":"Drifter","kind":"unit","location":2,"lord":202,"loyalty":1,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 101, Ada","Orders: 1","persuade 208","","Entity 102, Courtier","Orders: 1","persuade 103 11","","Entity 104, Envoy","Orders: 1","persuade 202 4 250","","Entity 105, Agent","Orders: 1","persuade 202","","Entity 106, Tempter","Orders: 1","persuade 203"]}
 {"do":"orders","player":201,"lines":["Entity 205, Flatterer","Orders: 1","persuade 101 0 100","","Entity 206, Bungler","Orders: 2","persuade 999","persuade 207"]}
 {"do":"run"}
 
@@ -42,6 +44,9 @@
 {"do":"assert_entity","id":203,"lord":106,"loyalty":15}
 {"do":"assert_entity","id":204,"lord":203,"loyalty":70}
 {"do":"assert_report","player":101,"contains":"204: === Lackey [204]"}
+// Unskilled power 2 takes the Drifter from 1 to 0, but Ada has no room for a sixth vassal.
+{"do":"assert_report","player":101,"contains":"101: Day 7: Drifter [208] broke from its lord via persuasion and became a free agent (subordinate slots full)"}
+{"do":"assert_entity","id":208,"lord":0,"loyalty":0}
 // Player characters cannot be persuaded, but keep the bribe.
 {"do":"assert_report","player":201,"contains":"205: Day 7: Attempted to persuade Ada [101] (bribe 100 silver)"}
 {"do":"assert_report","player":101,"contains":"101: Day 7: Flatterer [205] attempted to persuade you (received 100 silver)"}

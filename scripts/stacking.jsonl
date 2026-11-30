@@ -11,10 +11,14 @@
 {"do":"entity","entity":{"id":105,"name":"Porters","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
 {"do":"entity","entity":{"id":301,"name":"Hermit","kind":"unit","location":2,"default_attitude":2,"unit":{"count":1,"armor":1,"silver":10,"morale":75}}}
 {"do":"entity","entity":{"id":400,"name":"Grain","kind":"thing","location":2,"thing":{"portable":true}}}
+// The Gleaner tries every way TAKE can fail: a unit, a Thing elsewhere, a carried Thing, and grain the Porters get first.
+{"do":"entity","entity":{"id":106,"name":"Gleaner","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":401,"name":"Boulder","kind":"thing","location":3,"thing":{"portable":true}}}
+{"do":"entity","entity":{"id":402,"name":"Staff","kind":"thing","location":2,"stack_parent_id":301,"thing":{"portable":true}}}
 
 // Turn 0: Pikemen join the Captain on day 0, so the stack marches at the Pikemen's pace (medium infantry, 21 days).
 // The Porters pick up the grain and fail two joins: one target is not Friendly, the other does not exist.
-{"do":"orders","player":101,"lines":["Entity 101, Captain","Orders: 1","move 3","","Entity 102, Pikemen","Orders: 1","join 101","","Entity 105, Porters","Orders: 3","join 301","join 999","take 400"]}
+{"do":"orders","player":101,"lines":["Entity 101, Captain","Orders: 1","move 3","","Entity 102, Pikemen","Orders: 1","join 101","","Entity 105, Porters","Orders: 3","join 301","join 999","take 400","","Entity 106, Gleaner","Orders: 4","take 301","take 401","take 402","take 400"]}
 {"do":"run"}
 {"do":"assert_report","player":101,"contains":"102: Day 0: Joined stack under Captain [101]"}
 {"do":"assert_report","player":101,"contains":"101: Day 0: Began MOVE toward Hills [3] (21 days)"}
@@ -29,6 +33,12 @@
 {"do":"assert_report","player":101,"contains":"105: Day 7: Picked up Grain [400]"}
 {"do":"assert_entity","id":105,"location":2,"stack_parent_id":0}
 {"do":"assert_entity","id":400,"location":2,"stack_parent_id":105}
+{"do":"assert_report","player":101,"contains":"106: Day 0: TAKE 301 failed: not a valid Thing"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: TAKE 401 failed: Thing is not in this location"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: TAKE 402 failed: Thing is stacked under entity 301"}
+// Both start taking the loose grain on day 0; on day 7 the Porters (lower ID) finish first, so the Gleaner's take fails.
+{"do":"assert_report","player":101,"contains":"106: Day 7: TAKE 400 failed: Thing is no longer loose here"}
+{"do":"assert_entity","id":402,"stack_parent_id":301}
 
 // Turn 1: the Scouts leave the stack on their own and desert. Their Baggage is spliced up to the Captain,
 // and everyone left in the stack loses 20 morale (75 -> 55), then recovers 10 at End of Lune (65).
