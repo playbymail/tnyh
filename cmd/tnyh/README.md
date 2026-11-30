@@ -49,3 +49,6 @@ Every command also accepts `comment` and `expect_error`: a case-insensitive subs
 Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), which also checks that two runs print the same output.
 
 - `scripts/battle.jsonl`: a host marches into hostile hills, wins, and loots the field.
+- `scripts/movement.jsonl`: travel times by unit class, multi-direction `MOVE`, sub-locations, ocean entry, and failed moves.
+- `scripts/stacking.jsonl`: `JOIN`, a stack moving at its slowest member's pace, `TAKE`, desertion, and `DROP`.
+- `scripts/taxes.jsonl`: `TAX`, `PILLAGE` (including numeric `23` and the force cap), peasant loot, and End-of-Lune recovery, with every number worked from the spec.

@@ -1,0 +1,52 @@
+# Stacking: JOIN, a stack moving at its slowest member's pace, TAKE, desertion, and DROP (spec/orders.md §2, spec/subroutines.md §1-2).
+# Map: Plains -east-> Hills. Player 101 leads; 301 is an unaligned neutral.
+{"do":"world","seed":5,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+// Stack before the turn: 101 > 103 > 104. 102 and 105 stand alone.
+{"do":"entity","entity":{"id":101,"name":"Captain","kind":"unit","location":2,"unit":{"count":1,"armor":2,"silver":5000,"morale":75,"is_player":true,"skills":{"3":2}}}}
+{"do":"entity","entity":{"id":102,"name":"Pikemen","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":5,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Scouts","kind":"unit","location":2,"lord":101,"loyalty":70,"stack_parent_id":101,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":104,"name":"Baggage","kind":"unit","location":2,"lord":101,"loyalty":70,"stack_parent_id":103,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Porters","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":301,"name":"Hermit","kind":"unit","location":2,"default_attitude":2,"unit":{"count":1,"armor":1,"silver":10,"morale":75}}}
+{"do":"entity","entity":{"id":400,"name":"Grain","kind":"thing","location":2,"thing":{"portable":true}}}
+
+// Turn 0: Pikemen join the Captain on day 0, so the stack marches at the Pikemen's pace (medium infantry, 21 days).
+// The Porters pick up the grain and fail two joins: one target is not Friendly, the other does not exist.
+{"do":"orders","player":101,"lines":["Entity 101, Captain","Orders: 1","move 3","","Entity 102, Pikemen","Orders: 1","join 101","","Entity 105, Porters","Orders: 3","join 301","join 999","take 400"]}
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Joined stack under Captain [101]"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Began MOVE toward Hills [3] (21 days)"}
+{"do":"assert_report","player":101,"contains":"101: Day 21: Arrived in Hills [3]"}
+{"do":"assert_report","player":101,"contains":"104: Day 21: Moved with Captain [101] to Hills [3]"}
+{"do":"assert_entity","id":101,"location":3}
+{"do":"assert_entity","id":102,"location":3,"stack_parent_id":101}
+{"do":"assert_entity","id":103,"location":3,"stack_parent_id":101}
+{"do":"assert_entity","id":104,"location":3,"stack_parent_id":103}
+{"do":"assert_report","player":101,"contains":"105: Day 0: JOIN 301 failed: Hermit [301] is not Friendly"}
+{"do":"assert_report","player":101,"contains":"105: Day 0: JOIN 999 failed: invalid target"}
+{"do":"assert_report","player":101,"contains":"105: Day 7: Picked up Grain [400]"}
+{"do":"assert_entity","id":105,"location":2,"stack_parent_id":0}
+{"do":"assert_entity","id":400,"location":2,"stack_parent_id":105}
+
+// Turn 1: the Scouts leave the stack on their own and desert. Their Baggage is spliced up to the Captain,
+// and everyone left in the stack loses 20 morale (75 -> 55), then recovers 10 at End of Lune (65).
+// The Scouts themselves keep 75.
+{"do":"orders","player":101,"lines":["Entity 103, Scouts","Orders: 1","move 7"]}
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"103: Day 0: Slipped out of stack under 101 (desertion)"}
+{"do":"assert_report","player":101,"contains":"104: Day 0: Scouts [103] deserted the stack (morale -20)"}
+{"do":"assert_entity","id":103,"location":2,"stack_parent_id":0,"morale":75}
+{"do":"assert_entity","id":104,"location":3,"stack_parent_id":101,"morale":65}
+{"do":"assert_entity","id":101,"morale":65}
+{"do":"assert_entity","id":102,"morale":65}
+
+// Turn 2: DROP detaches cleanly, with no desertion penalty: the Pikemen drop themselves, the Captain drops the Baggage.
+{"do":"orders","player":101,"lines":["Entity 101, Captain","Orders: 1","drop 104","","Entity 102, Pikemen","Orders: 1","drop"]}
+{"do":"run"}
+{"do":"assert_report","player":101,"contains":"102: Day 0: Left stack under entity 101"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Dropped Baggage [104] from stack"}
+{"do":"assert_report","player":101,"lacks":"deserted the stack"}
+{"do":"assert_entity","id":102,"stack_parent_id":0,"morale":75}
+{"do":"assert_entity","id":104,"stack_parent_id":0,"morale":75}

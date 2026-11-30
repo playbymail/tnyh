@@ -1,0 +1,39 @@
+# TAX and PILLAGE (spec/orders.md §4). Every expected number below is worked from the spec formulas.
+# Player 101 rules Farmland; Hills and Mines have no lord.
+{"do":"world","seed":9,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Farmland","kind":"place","lord":101,"loyalty":50,"place":{"terrain":2,"population":2000,"peasant_silver":1000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","loyalty":40,"place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2},{"direction":3,"name":"East","terrain":5,"dest_id":4}]}}}
+{"do":"entity","entity":{"id":4,"name":"Mines","kind":"place","loyalty":40,"place":{"terrain":5,"population":10000,"exits":[{"direction":7,"name":"West","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":101,"name":"Baron","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":5000,"morale":75,"is_player":true}}}
+// Reeve: Farming 4, so govLevel 4 on Steppe. Upkeep (armor 2 + 4 x 2) x 1 = 10.
+{"do":"entity","entity":{"id":102,"name":"Reeve","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":2,"silver":1000,"morale":75,"skills":{"6":4}}}}
+// Raiders: 10 figures with Melee 2, so forceCap = max(50, 10 x 2 x 25) = 500.
+{"do":"entity","entity":{"id":103,"name":"Raiders","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":10,"armor":2,"silver":1000,"morale":75,"skills":{"13":2}}}}
+// Footpad: 1 unskilled figure, so forceCap = max(50, 1 x 1 x 25) = 50.
+{"do":"entity","entity":{"id":104,"name":"Footpad","kind":"unit","location":4,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Taxman: tries to TAX a place the Baron does not rule.
+{"do":"entity","entity":{"id":105,"name":"Taxman","kind":"unit","location":3,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Numeric 23 resolves to PILLAGE for the Raiders, because the Baron does not rule Hills.
+{"do":"orders","player":101,"lines":["Entity 102, Reeve","Orders: 1","tax 2 5","","Entity 103, Raiders","Orders: 1","23 3 6","","Entity 104, Footpad","Orders: 1","pillage 4 10","","Entity 105, Taxman","Orders: 1","tax 3 5"]}
+{"do":"run"}
+
+// TAX severity 5: base = 2000 x 5 x 100 / 2000 = 500; revenue = 500 x (10 + 4) / 10 = 700.
+// safeSev = 2 + 4/2 = 4, so excess 1: damage +5, loyalty 50 -> 48. Peasant loot = 1000 x 5/10 = 500.
+{"do":"assert_report","player":101,"contains":"102: Day 7: Collected 500 silver of battle loot from the peasants of Farmland [2]"}
+{"do":"assert_report","player":101,"contains":"102: Day 7: Taxed Farmland [2] (severity 5, gov 4) for 700 silver (economic damage now 5%"}
+// 1000 + 700 + 500 - 10 upkeep.
+{"do":"assert_entity","id":102,"silver":2190}
+// End of Lune: damage recovers 5 -> 0; peasants spend ceil(500 x 0.25) = 125 of the rest.
+{"do":"assert_place","id":2,"loyalty":48,"population":2000,"damage":0,"peasant_silver":375}
+
+// PILLAGE severity 6: raw = 1000 x 6 x 100 / 1500 = 400 (under the 500 cap); damage 24; 1000 x 6 / 200 = 30 families.
+{"do":"assert_report","player":101,"contains":"103: Day 7: Pillaged Hills [3] (severity 6) for 400 silver (killed/drove off 30 families, economic damage now 24%)"}
+// Damage recovers 24 -> 19 at End of Lune.
+{"do":"assert_place","id":3,"population":970,"damage":19}
+
+// PILLAGE severity 10: raw = 10000 x 10 x 100 / 1500 = 6666, capped at 50; damage 40; 500 families.
+{"do":"assert_report","player":101,"contains":"104: Day 7: Pillaged Mines [4] (severity 10) for 50 silver (killed/drove off 500 families, economic damage now 40%)"}
+{"do":"assert_place","id":4,"population":9500,"damage":35}
+
+{"do":"assert_report","player":101,"contains":"105: Day 0: TAX Hills [3] failed: you do not rule this place (use PILLAGE instead)"}
+{"do":"assert_report","player":101,"lacks":"105: Day 7: Taxed"}

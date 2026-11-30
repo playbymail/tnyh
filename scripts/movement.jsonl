@@ -1,0 +1,44 @@
+# Movement: travel times by unit class (spec/subroutines.md §1), multi-direction MOVE, sub-locations, and ocean entry.
+# Map: Town (city) <-in- Plains -east-> Hills -east-> Peaks, and Plains -west-> Sea. Everyone serves player 101.
+{"do":"world","seed":11,"capital":1}
+{"do":"entity","entity":{"id":1,"name":"Town","kind":"place","place":{"terrain":9,"population":3000,"exits":[{"direction":1,"name":"Out","terrain":2,"dest_id":2,"is_sublocation":true}]}}}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000,"exits":[{"direction":9,"name":"In","terrain":9,"dest_id":1,"is_sublocation":true},{"direction":3,"name":"East","terrain":4,"dest_id":3},{"direction":7,"name":"West","terrain":1,"dest_id":4}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2},{"direction":3,"name":"East","terrain":5,"dest_id":5}]}}}
+{"do":"entity","entity":{"id":4,"name":"Sea","kind":"place","place":{"terrain":1,"exits":[{"direction":3,"name":"East","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":5,"name":"Peaks","kind":"place","place":{"terrain":5,"population":200,"exits":[{"direction":7,"name":"West","terrain":4,"dest_id":3}]}}}
+// 101 light cavalry (7 days a leg); 102 light infantry (14); 103 heavy infantry (28); 104 and 105 light infantry; 106 swims.
+{"do":"entity","entity":{"id":101,"name":"Rider","kind":"unit","location":2,"unit":{"count":1,"armor":2,"silver":5000,"morale":75,"is_player":true,"skills":{"3":2}}}}
+{"do":"entity","entity":{"id":102,"name":"Footmen","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":3,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Ironclads","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":10,"armor":7,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":104,"name":"Burghers","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Landlubbers","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":5000,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Swimmers","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":5,"armor":2,"silver":5000,"morale":75,"skills":{"65":1}}}}
+{"do":"orders","player":101,"lines":["Entity 101, Rider","Orders: 1","move 3 3","","Entity 102, Footmen","Orders: 1","move 3","","Entity 103, Ironclads","Orders: 1","move 3","","Entity 104, Burghers","Orders: 1","move 9","","Entity 105, Landlubbers","Orders: 2","move 7","move 1","","Entity 106, Swimmers","Orders: 1","move 7"]}
+{"do":"run"}
+
+// "move 3 3" expands into two 7-day legs.
+{"do":"assert_entity","id":101,"location":5}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Began MOVE toward Hills [3] (7 days)"}
+{"do":"assert_report","player":101,"contains":"101: Day 7: Arrived in Hills [3]"}
+{"do":"assert_report","player":101,"contains":"101: Day 14: Arrived in Peaks [5]"}
+{"do":"assert_entity","id":102,"location":3}
+{"do":"assert_report","player":101,"contains":"102: Day 14: Arrived in Hills [3]"}
+// Heavy infantry takes the whole Lune.
+{"do":"assert_entity","id":103,"location":3}
+{"do":"assert_report","player":101,"contains":"103: Day 28: Arrived in Hills [3]"}
+// Entering a sub-location always takes 7 days, even for infantry.
+{"do":"assert_entity","id":104,"location":1}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Arrived in Town [1]"}
+// The Sea refuses units without Swimming, and a missing exit fails; neither aborts the queue.
+{"do":"assert_entity","id":105,"location":2}
+{"do":"assert_report","player":101,"contains":"105: Day 0: MOVE 7 failed: cannot enter Ocean Sea [4] without a ship or Swimming skill"}
+{"do":"assert_report","player":101,"contains":"105: Day 0: MOVE 1 failed: no exit in direction 1 from place 2"}
+{"do":"assert_entity","id":106,"location":4}
+{"do":"assert_report","player":101,"contains":"106: Day 14: Arrived in Sea [4]"}
+
+// Turn 1: the Burghers leave Town again by its Out exit (7 days).
+{"do":"orders","player":101,"lines":["Entity 104, Burghers","Orders: 1","move 1"]}
+{"do":"run"}
+{"do":"assert_meta","turn":2,"lune":3}
+{"do":"assert_entity","id":104,"location":2}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Arrived in Plains [2]"}
