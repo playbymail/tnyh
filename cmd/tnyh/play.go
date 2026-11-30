@@ -447,12 +447,19 @@ func (p *player) run(raw []byte, res *playResult) error {
 	}
 	for range max(1, cmd.Times) {
 		turn := p.state.Meta.Turn
+		before, err := cloneState(p.state)
+		if err != nil {
+			return err
+		}
+		// RunTurn mutates the world in place; a failed turn leaves it as it was, as tnyh run does by not saving.
 		result, err := engine.RunTurn(p.state, p.chars, p.orders)
 		p.chars, p.orders = nil, nil
 		if err != nil {
+			p.state = before
 			return fmt.Errorf("run turn %d: %w", turn, err)
 		}
 		if err := store.ValidateState(result.State); err != nil {
+			p.state = before
 			return fmt.Errorf("turn %d produced an invalid state: %w", turn, err)
 		}
 		p.state, p.last, p.lastTurn = result.State, result, turn
@@ -460,6 +467,19 @@ func (p *player) run(raw []byte, res *playResult) error {
 	res.Reports = slices.Sorted(maps.Keys(p.last.PlayerReports))
 	res.Outcome = fmt.Sprintf("ran turn %d", p.lastTurn)
 	return nil
+}
+
+// cloneState deep-copies s through the snapshot JSON schema.
+func cloneState(s *model.State) (*model.State, error) {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	c := new(model.State)
+	if err := json.Unmarshal(raw, c); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // --- Inspection ---

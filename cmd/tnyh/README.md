@@ -25,7 +25,7 @@ Unknown JSON members are rejected on every command, including inside `entity` an
 | `character` | `design` | Validates and queues a character design (`characters/*.json` schema) for the next run. |
 | `orders` | `player`, `lines` | Parses and queues one player's order file, one array element per line. Parser warnings appear in `warnings`. |
 | `seed` | `seed` | Sets `meta.rng_seed`. |
-| `run` | optional `times` (1 to 100) | Validates the world, runs turns, and validates every result. Queued input goes into the first turn only. |
+| `run` | optional `times` (1 to 100) | Validates the world, runs turns, and validates every result. Queued input goes into the first turn only. A turn that fails leaves the world as it was before that turn, as `tnyh run` does by not saving it. |
 | `show` | `id` | Prints the entity as `entity`. |
 | `save` | `dir` | Writes the world to `<dir>/turn-NNNN`, and the last run's reports into the turn it processed. |
 | `assert_meta` | any of `turn`, `year`, `lune` | `turn` is the next turn to run. |
