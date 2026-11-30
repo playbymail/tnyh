@@ -61,6 +61,8 @@ func TestPlayErrors(t *testing.T) {
 		{"unit field on a place", `{"do":"assert_entity","id":1,"count":1}`, "not a unit"},
 		{"entity mismatch", `{"do":"assert_entity","id":10,"location":2,"count_min":6,"dead":true}`,
 			"location is 1, want 2; count is 5, want at least 6; dead is false, want true"},
+		{"attitude mismatch", `{"do":"assert_entity","id":10,"default_attitude":3,"attitudes":{"1":1}}`,
+			"default_attitude is Unset, want Hostile; attitude toward 1 is Unset, want Friendly"},
 		{"place mismatch", `{"do":"assert_place","id":1,"population":5}`, "population is 100, want 5"},
 		{"report before run", `{"do":"assert_report","player":10,"contains":"x"}`, "run a turn first"},
 		{"bad character", `{"do":"character","design":{"name":"Zed","armor":0,"skills":{}}}`, "armor 0"},

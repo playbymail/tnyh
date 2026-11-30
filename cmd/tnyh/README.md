@@ -29,7 +29,7 @@ Unknown JSON members are rejected on every command, including inside `entity` an
 | `show` | `id` | Prints the entity as `entity`. |
 | `save` | `dir` | Writes the world to `<dir>/turn-NNNN`, and the last run's reports into the turn it processed. |
 | `assert_meta` | any of `turn`, `year`, `lune` | `turn` is the next turn to run. |
-| `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
+| `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `default_attitude`, `attitudes` (entity ID → attitude; 0 is unset), `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
 | `assert_place` | `id`, plus any of `lord`, `loyalty`, `population`, `walls`, `damage`, `peasant_silver`, `peasant_silver_min`, `peasant_silver_max` | |
 | `assert_report` | `player` or `engine_log: true`, plus `contains` and/or `lacks` | Checks the last run's report; `outcome` is the first line containing `contains`. |
 
@@ -54,6 +54,9 @@ Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), w
 - `scripts/pay.jsonl`: `PAY` amounts, the `MoneyLeft` floor, paying everything, failures, and the mercenary rule.
 - `scripts/form.jsonl`: `FORM` cost and grants, delegated orders, `Names:` and default names, discarded orders on failure, and the subordinate cap.
 - `scripts/recruit.jsonl`: `RECRUIT` cost per recruit, the owned-place discount, the population cap, partial pay, and failures.
+- `scripts/declare.jsonl`: `DECLARE` default and explicit attitudes, failures, and how attitudes reach a lord's units and the other side's faction.
+- `scripts/swear.jsonl`: `SWEAR` moving a whole subtree, overflow to free agent, swearing to no one, cycle and Thing guards, and the mercenary rules.
+- `scripts/persuade.jsonl`: `PERSUADE` power, bribes, same-day batching, conversion with a vassal, player-character immunity, and failures.
 - `scripts/study.jsonl`: `STUDY` costs, durations that make success certain, study carried across turns, the Cavalry horse rule, and failures.
 - `scripts/armor.jsonl`: `ARMOR` free decreases, weekly paid steps up (free for unsworn player characters, 5x for Undead), kept partial progress, and failures.
 - `scripts/work.jsonl`: `WORK` earnings by skill class and place wealth, using only the cases with no risk roll, and failures.

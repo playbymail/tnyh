@@ -1,0 +1,50 @@
+# PERSUADE (spec/orders.md §3, spec/subroutines.md §4): power, bribes, same-day batching, conversion, PC immunity, and failures.
+# power = 2 + skillScore / 2 + floor(sqrt(bribe / 10)); skillScore = 2 x the chosen skill, plus Oratory and
+# Courtliness when they are not the chosen skill.
+{"do":"world","seed":14,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Court","kind":"place","place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","place":{"terrain":4,"population":500,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// Courtier, using Oratory 4 with Courtliness 2: 8 + 2 = 10, power 2 + 5 = 7.
+{"do":"entity","entity":{"id":102,"name":"Courtier","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"skills":{"11":4,"4":2}}}}
+{"do":"entity","entity":{"id":103,"name":"Vassal","kind":"unit","location":2,"lord":101,"loyalty":50,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Envoy, using Courtliness 3 with a 250 bribe: 2 + 6/2 + sqrt(25) = 10. Agent, unskilled: 2.
+{"do":"entity","entity":{"id":104,"name":"Envoy","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"skills":{"4":3}}}}
+{"do":"entity","entity":{"id":105,"name":"Agent","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Tempter","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Guard","kind":"unit","location":2,"lord":201,"loyalty":30,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+// Turncoat (loyalty 2) brings its own vassal along when it switches sides.
+{"do":"entity","entity":{"id":203,"name":"Turncoat","kind":"unit","location":2,"lord":201,"loyalty":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":204,"name":"Lackey","kind":"unit","location":2,"lord":203,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":205,"name":"Flatterer","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":206,"name":"Bungler","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":207,"name":"Distant","kind":"unit","location":3,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 102, Courtier","Orders: 1","persuade 103 11","","Entity 104, Envoy","Orders: 1","persuade 202 4 250","","Entity 105, Agent","Orders: 1","persuade 202","","Entity 106, Tempter","Orders: 1","persuade 203"]}
+{"do":"orders","player":201,"lines":["Entity 205, Flatterer","Orders: 1","persuade 101 0 100","","Entity 206, Bungler","Orders: 2","persuade 999","persuade 207"]}
+{"do":"run"}
+
+// Persuading your own vassal raises its loyalty: 50 + 7.
+{"do":"assert_report","player":101,"contains":"102: Day 7: Persuaded Vassal [103] (bribe 0 silver, power 7)"}
+{"do":"assert_report","player":101,"contains":"102: Day 7: Vassal [103] loyalty increased to Loyal (57)"}
+{"do":"assert_entity","id":103,"lord":101,"loyalty":57}
+// Two persuaders on the same target and day add up: 30 - (10 + 2) = 18. The stronger one, the Envoy, is credited.
+{"do":"assert_report","player":101,"contains":"104: Day 7: Persuaded Guard [202] (bribe 250 silver, power 10)"}
+{"do":"assert_report","player":101,"contains":"105: Day 7: Persuaded Guard [202] (bribe 0 silver, power 2)"}
+{"do":"assert_report","player":101,"contains":"104: Day 7: Guard [202] loyalty weakened to Limited (18)"}
+{"do":"assert_report","player":201,"contains":"201: Day 7: Subversion attempt against Guard [202] (loyalty now Limited)"}
+{"do":"assert_entity","id":202,"lord":201,"loyalty":18}
+// The bribe changes hands, less upkeep: Guard 1000 + 250 - 1, Envoy 1000 - 250 - (1 + 3).
+{"do":"assert_entity","id":202,"silver":1249}
+{"do":"assert_entity","id":104,"silver":746}
+// Loyalty 2 - 2 reaches 0: the Turncoat switches to the Tempter at loyalty 15, and its Lackey follows.
+{"do":"assert_report","player":101,"contains":"106: Day 7: Turncoat [203] switched allegiance to you via persuasion (loyalty Limited)"}
+{"do":"assert_entity","id":203,"lord":106,"loyalty":15}
+{"do":"assert_entity","id":204,"lord":203,"loyalty":70}
+{"do":"assert_report","player":101,"contains":"204: === Lackey [204]"}
+// Player characters cannot be persuaded, but keep the bribe.
+{"do":"assert_report","player":201,"contains":"205: Day 7: Attempted to persuade Ada [101] (bribe 100 silver)"}
+{"do":"assert_report","player":101,"contains":"101: Day 7: Flatterer [205] attempted to persuade you (received 100 silver)"}
+{"do":"assert_entity","id":101,"silver":1099}
+{"do":"assert_report","player":201,"contains":"206: Day 0: PERSUADE 999 failed: invalid target"}
+{"do":"assert_report","player":201,"contains":"206: Day 0: PERSUADE 207 failed: target is not in your location"}

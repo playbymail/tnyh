@@ -1,0 +1,28 @@
+# DECLARE (spec/orders.md §3) and how attitudes resolve (EffectiveAttitude, spec/state.md).
+# JOIN needs the stack being joined to see the joiner as Friendly, which makes attitudes observable.
+# Zero-day orders run one per entity per pass in ascending ID, so 101's declarations land before 2xx's joins.
+{"do":"world","seed":12,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":102,"name":"Ada's Guard","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Bel's Envoy","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":203,"name":"Bel's Page","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 101, Ada","Orders: 4","declare 201 1","declare 0 3","declare 999 2","declare 0 4"]}
+{"do":"orders","player":201,"lines":["Entity 201, Bel","Orders: 1","join 101","","Entity 202, Bel's Envoy","Orders: 1","join 101","","Entity 203, Bel's Page","Orders: 1","join 102"]}
+{"do":"run"}
+
+{"do":"assert_report","player":101,"contains":"101: Day 0: Declared attitude toward Bel [201] as Friendly"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Declared default world attitude Hostile"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: DECLARE 999 failed: target does not exist"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: DECLARE failed: invalid opinion 4 (must be 1..3)"}
+{"do":"assert_entity","id":101,"default_attitude":3,"attitudes":{"201":1}}
+// Ada's explicit Friendly toward Bel lets Bel join her.
+{"do":"assert_report","player":201,"contains":"201: Day 0: Joined stack under Ada [101]"}
+{"do":"assert_entity","id":201,"stack_parent_id":101}
+// Ada's own declaration covers Bel and Bel's stack, not Bel's other units: the Envoy falls through to Ada's
+// default, which is still unset when the Envoy tries (Ada declares it on her second pass), so Neutral.
+{"do":"assert_report","player":201,"contains":"202: Day 0: JOIN 101 failed: Ada [101] is not Friendly (Neutral)"}
+// Ada's Guard inherits its lord's attitudes, and those reach Bel's whole faction, so the Page may join the Guard.
+{"do":"assert_report","player":201,"contains":"203: Day 0: Joined stack under Ada's Guard [102]"}
+{"do":"assert_entity","id":203,"stack_parent_id":102}

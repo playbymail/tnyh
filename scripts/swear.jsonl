@@ -1,0 +1,42 @@
+# SWEAR (spec/orders.md §3): changing lords with a whole subtree, overflow to free agent, swearing to no one, and failures.
+{"do":"world","seed":13,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","place":{"terrain":2,"population":2000}}}
+{"do":"entity","entity":{"id":101,"name":"Ada","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+// Ada's vassals: 102 (with 103 sworn to it), 104, 105, 106 (with 107 and mercenary 108, who commands mercenary 109).
+{"do":"entity","entity":{"id":102,"name":"Knight","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":103,"name":"Squire","kind":"unit","location":2,"lord":102,"loyalty":60,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":104,"name":"Wanderer","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":105,"name":"Hermit","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":106,"name":"Steward","kind":"unit","location":2,"lord":101,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":107,"name":"Clerk","kind":"unit","location":2,"lord":106,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":108,"name":"Captain","kind":"unit","location":2,"lord":106,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_mercenary":true,"mercenary_salary":2,"contract_lunes":5}}}
+{"do":"entity","entity":{"id":109,"name":"Blade","kind":"unit","location":2,"lord":108,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_mercenary":true,"mercenary_salary":2,"contract_lunes":5}}}
+{"do":"entity","entity":{"id":401,"name":"Banner","kind":"thing","location":2,"thing":{"portable":true}}}
+// Bel has 4 vassals, so room for exactly one more.
+{"do":"entity","entity":{"id":201,"name":"Bel","kind":"unit","location":2,"unit":{"count":1,"armor":1,"silver":1000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Bel1","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":203,"name":"Bel2","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":204,"name":"Bel3","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"entity","entity":{"id":205,"name":"Bel4","kind":"unit","location":2,"lord":201,"loyalty":70,"unit":{"count":1,"armor":1,"silver":1000,"morale":75}}}
+{"do":"orders","player":101,"lines":["Entity 102, Knight","Orders: 1","swear 201","","Entity 104, Wanderer","Orders: 1","swear 201","","Entity 105, Hermit","Orders: 1","swear 0","","Entity 106, Steward","Orders: 2","swear 107","swear 401","","Entity 108, Captain","Orders: 1","swear 109","","Entity 109, Blade","Orders: 1","swear 101"]}
+{"do":"run"}
+
+// The Knight takes his Squire along; loyalty is not reset.
+{"do":"assert_report","player":201,"contains":"102: Day 0: Swore allegiance to Bel [201]"}
+{"do":"assert_report","player":201,"contains":"201: Day 0: Knight [102] swore allegiance to you"}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Knight [102] transferred allegiance to Bel [201]"}
+{"do":"assert_entity","id":102,"lord":201,"loyalty":70}
+{"do":"assert_entity","id":103,"lord":102,"loyalty":60}
+{"do":"assert_report","player":201,"contains":"103: === Squire [103]"}
+// Bel is now full, so the Wanderer ends up sworn to no one.
+{"do":"assert_report","player":101,"contains":"101: Day 0: Wanderer [104] failed to swear to Bel [201] (full) and became a free agent"}
+{"do":"assert_entity","id":104,"lord":0}
+{"do":"assert_report","player":101,"contains":"101: Day 0: Hermit [105] is no longer sworn to you"}
+{"do":"assert_entity","id":105,"lord":0}
+{"do":"assert_report","player":101,"contains":"106: Day 0: SWEAR 107 failed: would create control cycle"}
+{"do":"assert_report","player":101,"contains":"106: Day 0: SWEAR 401 failed: target cannot hold subordinates"}
+{"do":"assert_report","player":101,"contains":"108: Day 0: SWEAR failed: mercenaries may only swear to non-mercenaries"}
+{"do":"assert_report","player":101,"contains":"109: Day 0: SWEAR failed: only a mercenary commander may be sworn"}
+{"do":"assert_entity","id":106,"lord":101}
+{"do":"assert_entity","id":108,"lord":106}
+{"do":"assert_entity","id":109,"lord":108}

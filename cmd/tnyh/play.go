@@ -547,23 +547,25 @@ func (p *player) assertMeta(raw []byte, res *playResult) error {
 func (p *player) assertEntity(raw []byte, res *playResult) error {
 	cmd, err := decode[struct {
 		common
-		ID          model.EntityID        `json:"id"`
-		Location    *model.EntityID       `json:"location"`
-		Lord        *model.EntityID       `json:"lord"`
-		StackParent *model.EntityID       `json:"stack_parent_id"`
-		Loyalty     *int                  `json:"loyalty"`
-		Count       *int                  `json:"count"`
-		CountMin    *int                  `json:"count_min"`
-		CountMax    *int                  `json:"count_max"`
-		Silver      *int                  `json:"silver"`
-		SilverMin   *int                  `json:"silver_min"`
-		SilverMax   *int                  `json:"silver_max"`
-		Morale      *int                  `json:"morale"`
-		MoraleMin   *int                  `json:"morale_min"`
-		MoraleMax   *int                  `json:"morale_max"`
-		Armor       *int                  `json:"armor"`
-		Dead        *bool                 `json:"dead"`
-		Skills      map[model.SkillID]int `json:"skills"`
+		ID          model.EntityID                    `json:"id"`
+		Location    *model.EntityID                   `json:"location"`
+		Lord        *model.EntityID                   `json:"lord"`
+		StackParent *model.EntityID                   `json:"stack_parent_id"`
+		Loyalty     *int                              `json:"loyalty"`
+		Default     *model.Attitude                   `json:"default_attitude"`
+		Attitudes   map[model.EntityID]model.Attitude `json:"attitudes"`
+		Count       *int                              `json:"count"`
+		CountMin    *int                              `json:"count_min"`
+		CountMax    *int                              `json:"count_max"`
+		Silver      *int                              `json:"silver"`
+		SilverMin   *int                              `json:"silver_min"`
+		SilverMax   *int                              `json:"silver_max"`
+		Morale      *int                              `json:"morale"`
+		MoraleMin   *int                              `json:"morale_min"`
+		MoraleMax   *int                              `json:"morale_max"`
+		Armor       *int                              `json:"armor"`
+		Dead        *bool                             `json:"dead"`
+		Skills      map[model.SkillID]int             `json:"skills"`
 	}](raw)
 	if err != nil {
 		return err
@@ -577,6 +579,14 @@ func (p *player) assertEntity(raw []byte, res *playResult) error {
 	c.eq("lord", id(cmd.Lord), int(e.Lord))
 	c.eq("stack_parent_id", id(cmd.StackParent), int(e.StackParent))
 	c.eq("loyalty", cmd.Loyalty, e.Loyalty)
+	if cmd.Default != nil && *cmd.Default != e.DefaultAttitude {
+		c = append(c, fmt.Sprintf("default_attitude is %s, want %s", e.DefaultAttitude, *cmd.Default))
+	}
+	for _, target := range slices.Sorted(maps.Keys(cmd.Attitudes)) {
+		if want, got := cmd.Attitudes[target], e.Attitudes[target]; want != got {
+			c = append(c, fmt.Sprintf("attitude toward %d is %s, want %s", target, got, want))
+		}
+	}
 	c.eq("silver", cmd.Silver, e.Silver())
 	c.min("silver", cmd.SilverMin, e.Silver())
 	c.max("silver", cmd.SilverMax, e.Silver())
