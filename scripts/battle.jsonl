@@ -1,0 +1,20 @@
+# A warlord's host marches from Plains into Hills held by a hostile rival, wins, and loots the field.
+# Run: go run ./cmd/tnyh play scripts/battle.jsonl
+{"do":"world","seed":7,"capital":2}
+{"do":"entity","entity":{"id":2,"name":"Plains","kind":"place","loyalty":45,"place":{"terrain":2,"population":2000,"exits":[{"direction":3,"name":"East","terrain":4,"dest_id":3}]}}}
+{"do":"entity","entity":{"id":3,"name":"Hills","kind":"place","loyalty":45,"place":{"terrain":4,"population":1000,"exits":[{"direction":7,"name":"West","terrain":2,"dest_id":2}]}}}
+{"do":"entity","entity":{"id":101,"name":"Warlord","kind":"unit","location":2,"default_attitude":2,"unit":{"count":1,"armor":9,"silver":100000,"morale":75,"is_player":true,"skills":{"13":5}}}}
+{"do":"entity","entity":{"id":102,"name":"Host","kind":"unit","location":2,"lord":101,"loyalty":60,"stack_parent_id":101,"unit":{"count":100,"armor":5,"silver":100000,"morale":75,"skills":{"13":5}}}}
+{"do":"entity","entity":{"id":201,"name":"Rival","kind":"unit","location":3,"default_attitude":3,"unit":{"count":1,"armor":9,"silver":50000,"morale":75,"is_player":true}}}
+{"do":"entity","entity":{"id":202,"name":"Levy","kind":"unit","location":3,"lord":201,"loyalty":60,"stack_parent_id":201,"unit":{"count":40,"armor":1,"silver":50000,"morale":75,"skills":{"13":3}}}}
+{"do":"orders","player":101,"lines":["Entity 101, Warlord","Orders: 1","move 3"]}
+{"do":"run"}
+{"do":"assert_meta","turn":1,"lune":2}
+{"do":"assert_entity","id":101,"location":3,"dead":false}
+{"do":"assert_entity","id":102,"location":3,"count_max":99}
+{"do":"assert_entity","id":202,"dead":true,"comment":"the levy is wiped out and routs"}
+{"do":"assert_report","player":101,"contains":"Battle outcome at Hills [3]: entered"}
+{"do":"assert_report","player":101,"contains":"Booty at Hills [3]: collected"}
+{"do":"assert_report","player":201,"contains":"defending against Warlord [101]"}
+{"do":"assert_place","id":3,"peasant_silver_min":1}
+{"do":"show","id":202}

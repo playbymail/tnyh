@@ -61,6 +61,14 @@ cat /tmp/sample-game/turn-0000/reports/p101.txt
 cat /tmp/sample-game/turn-0000/reports/engine.log
 ```
 
+### Script a Scenario
+
+`play` builds a world from a JSONL script, runs turns in memory, and checks state and reports, printing one JSON result per command. See [cmd/tnyh/README.md](cmd/tnyh/README.md).
+
+```sh
+go run ./cmd/tnyh play scripts/battle.jsonl
+```
+
 ### Build the Binary
 
 ```sh
@@ -110,7 +118,8 @@ Names:
 ## Repository Structure
 
 ```text
-cmd/tnyh/             CLI entry point (init-sample, run, validate) and sample scenario builder
+cmd/tnyh/             CLI entry point (init-sample, run, validate, play) and sample scenario builder
+scripts/              JSONL play scripts (examples and regression tests)
 internal/model/       Core state types, ID registries, derived queries, order & loyalty definitions
 internal/orders/      Order file parser (p<id>.txt) and character design validator/loader
 internal/engine/      Deterministic turn runner, command handlers, stubs, and report generator

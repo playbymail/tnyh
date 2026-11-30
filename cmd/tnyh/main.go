@@ -23,6 +23,8 @@ func main() {
 		err = cmdRun(os.Args[2:])
 	case "validate":
 		err = cmdValidate(os.Args[2:])
+	case "play":
+		err = cmdPlay(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 		return
@@ -45,6 +47,7 @@ Commands:
   init-sample  Create a runnable sample scenario in <dir>/turn-0000
   run          Process a turn from <dir>/turn-NNNN and write reports + turn-(NNNN+1)
   validate     Validate JSON state and invariants in <dir>/turn-NNNN
+  play         Run a JSONL script that builds a world, runs turns, and checks the results
 `)
 }
 

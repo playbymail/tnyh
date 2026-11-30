@@ -1,0 +1,51 @@
+# `tnyh play`
+
+`play` runs a script that builds a world in memory, queues orders and new characters, runs turns through `engine.RunTurn`, and checks state and reports.
+It prints one deterministic JSON object per command, so the same script always prints the same output.
+
+```sh
+go run ./cmd/tnyh play scripts/battle.jsonl
+go run ./cmd/tnyh play -keep-going one.jsonl two.jsonl
+```
+
+A script is one JSON object per line. Blank lines and lines starting with `#` or `//` are skipped.
+With no script files named (or `-`), commands are read from standard input; lines are numbered across all files.
+Unknown JSON members are rejected on every command, including inside `entity` and `design`.
+
+`-keep-going` continues after a failed command; `play` still exits with status 1.
+
+## Commands
+
+| `do` | Members | What it does |
+|---|---|---|
+| `world` | optional `seed`, `turn`, `year`, `lune`, `capital` | Starts an empty world (year and lune default to 1). |
+| `sample` | | Starts from the `init-sample` world (state only, without its sample orders). |
+| `load` | `dir`, optional `turn` | Starts from `<dir>/turn-NNNN`, including its `characters/` and `orders/`. |
+| `entity` | `entity` | Adds an entity, or replaces the one with its ID, in the `map.json`/`entities.json` schema ([spec/io.md](../../spec/io.md)). Raises `next_entity_id` past it. |
+| `character` | `design` | Validates and queues a character design (`characters/*.json` schema) for the next run. |
+| `orders` | `player`, `lines` | Parses and queues one player's order file, one array element per line. Parser warnings appear in `warnings`. |
+| `seed` | `seed` | Sets `meta.rng_seed`. |
+| `run` | optional `times` (1 to 100) | Validates the world, runs turns, and validates every result. Queued input goes into the first turn only. |
+| `show` | `id` | Prints the entity as `entity`. |
+| `save` | `dir` | Writes the world to `<dir>/turn-NNNN`, and the last run's reports into the turn it processed. |
+| `assert_meta` | any of `turn`, `year`, `lune` | `turn` is the next turn to run. |
+| `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
+| `assert_place` | `id`, plus any of `lord`, `loyalty`, `population`, `walls`, `damage`, `peasant_silver`, `peasant_silver_min`, `peasant_silver_max` | |
+| `assert_report` | `player` or `engine_log: true`, plus `contains` and/or `lacks` | Checks the last run's report; `outcome` is the first line containing `contains`. |
+
+Every command also accepts `comment` and `expect_error`: a case-insensitive substring the command's error must contain, which turns that error into success.
+
+## Output
+
+```json
+{"line":11,"do":"run","ok":true,"outcome":"ran turn 0","turn":1,"year":1,"lune":2,"reports":[101,201]}
+{"line":18,"do":"assert_report","ok":false,"error":"not as expected: report of player 201 of turn 0 lacks \"Lost\"","turn":1,"year":1,"lune":2}
+```
+
+`turn`, `year`, and `lune` are the world's calendar after the command.
+
+## Scripts
+
+Every `scripts/*.jsonl` file runs in `go test ./cmd/tnyh` (`TestPlayScripts`), which also checks that two runs print the same output.
+
+- `scripts/battle.jsonl`: a host marches into hostile hills, wins, and loots the field.

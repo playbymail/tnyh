@@ -37,13 +37,14 @@ Start at `spec/README.md` and read only the file(s) relevant to your task:
 ## 3. Repository Layout
 
 ```text
-cmd/tnyh/           CLI entry point (init-sample, run, validate) and sample scenario builder
+cmd/tnyh/           CLI entry point (init-sample, run, validate, play) and sample scenario builder
 internal/model/     Core state types, ID registries, derived queries, order/loyalty types
 internal/orders/    Electronic order file parser (p<id>.txt) and character design loader
 internal/engine/    Deterministic discrete-event turn runner, command handlers, stubs, reports
 internal/store/     Turn directory JSON persistence and ValidateState invariant checker
 spec/               Authoritative Engine Reference Manual (for coding agents)
 games/              Local game/scenario turn snapshots (do not modify unless asked)
+scripts/            JSONL play scripts; each runs in `go test ./cmd/tnyh`
 docs/tnyc/rules.md  Original v0.1.11 source rules text (archival reference only)
 ```
 
@@ -66,7 +67,12 @@ go run ./cmd/tnyh validate --dir /tmp/sample-game --turn 0
 
 # Process a turn (writes reports to turn-0000/reports and next snapshot to turn-0001)
 go run ./cmd/tnyh run --dir /tmp/sample-game --turn 0
+
+# Run a JSONL play script (build a world, run turns, assert state and reports)
+go run ./cmd/tnyh play scripts/battle.jsonl
 ```
+
+`cmd/tnyh/README.md` lists every `play` command.
 
 ---
 
@@ -98,3 +104,4 @@ go run ./cmd/tnyh run --dir /tmp/sample-game --turn 0
   - Happy-path before/after state mutations and report output.
   - Precondition failures and edge cases (e.g., `KindThing`/`KindPlace` guards, insufficient silver, fan-out limits, cycle prevention, missing/moved targets).
   - Post-turn `store.ValidateState(state)` cleanliness and determinism across repeated runs.
+- `play` scripts stay declarative JSONL, like `sjantolin play`. If scripts ever need real logic (loops, helpers, computed expectations), embed Starlark (`go.starlark.net`) rather than growing JSONL into a homemade language; that adds a third-party module, so ask the user to approve it first.
