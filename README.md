@@ -21,14 +21,16 @@ All mistakes, bugs, and random rule changes should be blamed on me.
   - Movement & Idle: `HOLD`, `WAIT`, `MOVE` (including multi-direction chaining), `ATTACK` (encounter trigger)
   - Stacking & Inventory: `JOIN`, `DROP`, `TAKE`, non-top movement desertion
   - Control & Diplomacy: `DECLARE`, `GARRISON`, `SWEAR`, `PERSUADE` (with same-day faction batching), `TERRORIZE` (with garrison trigger & population loss)
-  - Unit Lifecycle & Economy: `PAY`, `FORM` (with order delegation and `Names:` assignment), `RECRUIT`
+  - Unit Lifecycle & Economy: `PAY`, `FORM` (with order delegation and `Names:` assignment), `RECRUIT`, `WORK` (skill-based income & risk), `TAX`/`PILLAGE` (with provincial economic damage)
+  - Training: `STUDY` (skill acquisition), `ARMOR` (unit armor rating changes)
   - Exploration & Ingestion: `EXPLORE`, `CANCEL`, new character design loader (`characters/*.json`)
+- **End-of-Lune Economy**: Monthly unit upkeep with downward stack silver flow, non-payment penalties, mercenary salaries & contract expiry, and provincial damage recovery.
 - **Validation & Persistence**: Immutable per-turn JSON snapshots (`meta.json`, `map.json`, `entities.json`) with structural, referential, and cycle invariant checking (`validate`).
 
 ### Stubbed / Planned
 - Combat resolution, duels, capture/prisoners (`EXECUTE`), and weekly spotting/escape checks
-- Skill actions (`USE`), training (`STUDY`), income (`WORK`), `ARMOR` upgrades, `FOLLOW`, `TELL`
-- Bazaar markets (`BUY`, `SELL`), `PILLAGE`/`TAX`, monthly upkeep, and magic/decay subsystems
+- Skill actions (`USE`), `FOLLOW`, `TELL`, `ARMOR` on `Place` walls
+- Bazaar markets (`BUY`, `SELL`) and magic/decay subsystems
 
 See [spec/README.md](spec/README.md) for the authoritative engine specification and [spec/registries.md](spec/registries.md#8-open-gap-index) for open design gaps.
 

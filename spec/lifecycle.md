@@ -33,7 +33,7 @@ RunTurn(state, newChars, orderFiles):
 
   Day 28 (End-of-Lune):
     Phase 1: Market Clearing & Price Updates           [STUBBED]
-    Phase 2: Monthly Upkeep & Mercenary Salaries       [STUBBED]
+    Phase 2: Monthly Upkeep, Mercenaries & Recovery    [LOCKED]
     Phase 3: Magic/Undead Decay, Healing & Drowning    [STUBBED]
     Phase 3b: ReleaseDeadLordSubordinates()            [LOCKED]
     Phase 4: End-of-Lune Observations & Report Build   [LOCKED]
@@ -133,12 +133,21 @@ Executed in strict phase order after the day loop reaches `clock == 28`:
 1. **Phase 1 — Economic / Market Clearing** (`STUBBED` / `[GAP G6.5]`):
    - Currently logs `"market clearing & price updates: not implemented"`.
    - Intended: clear all pending `BUY` bids and `SELL` offers, execute bazaar trades, update market prices and provincial production/consumption based on supply, demand, and provincial economic health.
-2. **Phase 2 — Monthly Upkeep & Mercenary Salaries** (`STUBBED` / `[GAP G6.2]`):
-   - Currently logs `"monthly upkeep & mercenary salaries: not implemented"`.
-   - Intended: deduct monthly unit maintenance and mercenary salaries; silver automatically flows **downward** through stacks to cover subordinate costs; apply non-payment / mercenary contract expiry penalties (sharp loyalty drop, desertion, or demon rebellion).
-   - Reference cost bands (per figure/month):
-     - Non-magic: `~1 * Armor` (increases with skill level and skill ID within grouping).
-     - Magic: `~5 * Armor` (increases along magic cost ordering; see [registries.md](registries.md#72-magic-cost-ordering-gap-g61-g62)).
+2. **Phase 2 — Monthly Upkeep, Mercenary Salaries & Provincial Recovery** (`LOCKED`):
+   - **Unit Upkeep Payment** (iterates `SortedEntityIDs()` ascending):
+     - Applies to every living `KindUnit` with `!IsIllusion` (including `IsPlayer` characters).
+     - `due = UnitMonthlyUpkeep(e)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)): `MercenarySalary` (if `> 0`) or `2 * MonthlyMaintenanceCost(e)` for `IsMercenary`, else `MonthlyMaintenanceCost(e)`.
+     - Pays from `e.Silver()` first. If `shortfall > 0` and `UltimateLord(e.ID) != 0`, walks upward along `e.StackParent` (with cycle guard) drawing silver from living ancestors sharing the same non-zero `UltimateLord` until `shortfall == 0`.
+     - If `shortfall > 0` remains after downward stack flow:
+       - `IsPlayer`: `Morale = ClampMorale(Morale - 10)` (no loyalty/lord mutation).
+       - `SpeciesDemon`: rebels immediately — splices `StackChildren(e.ID)` up to `e.StackParent`, sets `StackParent = 0`, `Lord = 0`, `Loyalty = 0`, `DefaultAttitude = Hostile`, `Attitudes[oldLord] = Hostile` (if `oldLord != 0`), `Morale = ClampMorale(Morale - 20)`.
+       - `IsMercenary`: `Loyalty = ClampLoyalty(Loyalty - 30)`, `Morale = ClampMorale(Morale - 20)`; if `Loyalty <= 0`, sets `Lord = 0`, `Loyalty = 0`, `DefaultAttitude = Hostile`, `Attitudes[oldLord] = Hostile` (if `oldLord != 0`).
+       - Standard NPC: `Loyalty = ClampLoyalty(Loyalty - max(5, (20 * shortfall) / due))`, `Morale = ClampMorale(Morale - 10)`. If `Count > 1`, deserts `min(Count - 1, max(1, (Count * shortfall) / (4 * due)))` figures (always retaining at least `1` figure). If `Loyalty <= 0`, sets `Lord = 0`, `Loyalty = 0`.
+   - **Mercenary Contract Expiry** (iterates `SortedEntityIDs()` ascending):
+     - For each living `KindUnit` with `IsMercenary && ContractLunes > 0`: decrements `ContractLunes -= 1`.
+     - When `ContractLunes` reaches `0`: `Loyalty = ClampLoyalty(Loyalty - 30)`; if `Loyalty <= 0`, sets `Lord = 0`, `Loyalty = 0`.
+   - **Provincial Economic Recovery** (iterates `SortedEntityIDs()` ascending):
+     - For each `KindPlace` with `Place.Damage > 0`: `Place.Damage = max(0, Place.Damage - PlaceDamageRecovery (5))`.
 3. **Phase 3 — Status, Magic Decay, Healing & Drowning** (`STUBBED` / `[GAP G4.6, G7.2]`):
    - Currently logs `"magic decay, undead decay, healing & drowning: not implemented"`.
    - Intended: spell/binding decay (demon rebellion if expired), undead decay, natural & `Medicine` wound healing, drowning checks (`Swimming`).

@@ -14,6 +14,8 @@ This document defines the canonical in-memory and persisted world state, disting
 | `MaxSubordinates` | `5` | Max direct living subordinates per non-Thing entity |
 | `MaxSkillLevel` | `10` | Maximum skill proficiency level (`0..10`) |
 | `CommodityHorse` | `1` | Canonical `ThingData.CommodityID` for Horses (`Cavalry` L1 study) |
+| `MaxPlaceDamage` | `90` | Maximum provincial economic damage percentage (`0..90`; min health `10%`) |
+| `PlaceDamageRecovery` | `5` | Natural End-of-Lune reduction in `PlaceData.Damage` |
 | `DefaultNPCLoyalty` | `45` | Initial loyalty for newly formed NPC units (`Indifferent`) |
 | `DefaultMorale` | `75` | Default morale (`0..100`) |
 | `DesertionMorale` | `20` | Morale penalty applied to remaining stack on non-top movement |
@@ -67,8 +69,9 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 | Field | JSON Key | Type | Domain / Default | Status | Notes |
 |---|---|---|---|---|---|
 | `Terrain` | `terrain` | `TerrainID` | `0..11` (see [registries.md](registries.md)) | `LOCKED` | Determines sub-location, ocean rules, etc. |
-| `Population` | `population` | `int` | `>= 0` | `LOCKED` | Measured in families; reduced by `RECRUIT`, `TERRORIZE`, `PILLAGE` |
+| `Population` | `population` | `int` | `>= 0` | `LOCKED` | Measured in families; reduced by `RECRUIT`, `TERRORIZE`, `TAX`, `PILLAGE` |
 | `Walls` | `walls` | `int` | `>= 0` | `LOCKED` | Defender armor bonus inside place (mostly cities) |
+| `Damage` | `damage` | `int` | `0..90` (default `0`) | `LOCKED` | Economic devastation `%` from over-`TAX`/`PILLAGE`; effective health = `100 - Damage`; recovers by `5` at End-of-Lune Phase 2 |
 | `Exits` | `exits` | `[]Exit` | unique `Direction > 0` | `LOCKED` | Directed graph edges to other `Place`s |
 | `Market` | `market` | `[]MarketEntry` | list | `LOCKED` (schema) / `GAP` (clearing) | Commodities produced/consumed |
 
@@ -89,8 +92,10 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 | `Wounds` | `wounds` | `int` | `>= 0` | `GAP G4.6` | Wound tracking & healing rules deferred |
 | `CaptiveOf` | `captive_of` | `EntityID` | `0` or captor `EntityID` | `GAP G4.5` | Prisoner state; weekly escape & `EXECUTE` deferred |
 | `IsPlayer` | `is_player` | `bool` | `false` | `LOCKED` | Primary PC flag; immune to `PERSUADE`/`TERRORIZE` coercion; cannot `RECRUIT` |
-| `IsMercenary` | `is_mercenary` | `bool` | `false` | `LOCKED` (`PAY`/`SWEAR`) / `GAP G6.2` (contracts/salary) | Mercenary restrictions on `SWEAR` and `PAY` |
-| `IsIllusion` | `is_illusion` | `bool` | `false` | `LOCKED` (`RECRUIT` guard) / `GAP G7.2` (evaporation) | Illusory unit created by `Illusions` magic |
+| `IsMercenary` | `is_mercenary` | `bool` | `false` | `LOCKED` | Mercenary rules for `SWEAR`, `PAY`, and End-of-Lune Phase 2 salary/contracts |
+| `MercenarySalary` | `mercenary_salary` | `int` | `>= 0` (`0` = `2x` upkeep) | `LOCKED` | Explicit monthly mercenary salary override when `IsMercenary == true` |
+| `ContractLunes` | `contract_lunes` | `int` | `>= 0` (`0` = no countdown) | `LOCKED` | Remaining Lunes on mercenary contract; decremented in End-of-Lune Phase 2 |
+| `IsIllusion` | `is_illusion` | `bool` | `false` | `LOCKED` (`RECRUIT`/`STUDY`/`ARMOR`/`TAX`/`WORK`/upkeep guards) / `GAP G7.2` (evaporation) | Illusory unit created by `Illusions` magic |
 | `Dead` | `dead` | `bool` | `false` | `LOCKED` | Dead entities skip scheduling; subordinates released at End-of-Lune |
 
 - **Undeclared / Deferred Unit State**:
@@ -186,8 +191,8 @@ Enforced on load and before save by `store.ValidateState(state)`:
    - If `Meta.CapitalID != 0`, it must reference an existing `KindPlace` entity.
 3. **Unique Names**: Every `Entity.Name` is non-empty after trimming and unique case-insensitively across all entities (including Places).
 4. **Payload Integrity**:
-   - `KindPlace` -> `Place != nil`; all exits have `Direction > 0`, unique per Place, and valid `KindPlace` `DestID`.
-   - `KindUnit` -> `Unit != nil`; `Count >= 1` if `!Dead`; `Armor >= 1`.
+   - `KindPlace` -> `Place != nil`; `0 <= Place.Damage <= MaxPlaceDamage (90)`; all exits have `Direction > 0`, unique per Place, and valid `KindPlace` `DestID`.
+   - `KindUnit` -> `Unit != nil`; `Count >= 1` if `!Dead`; `Armor >= 1`; `MercenarySalary >= 0`; `ContractLunes >= 0`.
    - `KindVehicle` -> `Vehicle != nil`; `TravelDays > 0`.
    - `KindThing` -> `Thing != nil`; `Thing.Count >= 0`.
    - `KindEvent` -> `Event != nil`.

@@ -78,7 +78,9 @@ func RunTurn(state *model.State, newChars []orders.CharacterDesign, orderFiles [
 	}
 
 	// Day 28 End-of-Lune pipeline (§9.1).
-	r.runEndOfLuneStubs()
+	r.runEndOfLunePhase1Stub()
+	r.runEndOfLunePhase2()
+	r.runEndOfLunePhase3Stub()
 	r.releaseDeadLordSubordinates()
 	r.runEndOfLuneObservations()
 
@@ -316,12 +318,16 @@ func (r *Runner) startTimed(e *model.Entity, order model.Order) (int, bool) {
 		return r.startTake(e, order)
 	case model.CmdStudy:
 		return r.startStudy(e, order)
+	case model.CmdWork:
+		return r.startWork(e, order)
 	case model.CmdExplore:
 		return r.startExplore(e)
 	case model.CmdPersuade:
 		return r.startPersuade(e, order)
 	case model.CmdRecruit:
 		return r.startRecruit(e, order)
+	case model.CmdPillage:
+		return r.startTaxOrPillage(e, order)
 	case model.CmdTerrorize:
 		return r.startTerrorize(e, order)
 	case model.CmdWait:
@@ -343,12 +349,16 @@ func (r *Runner) completeTimed(e *model.Entity, order model.Order, persuades map
 		r.completeTake(e, order)
 	case model.CmdStudy:
 		r.completeStudy(e, order)
+	case model.CmdWork:
+		r.completeWork(e, order)
 	case model.CmdExplore:
 		r.completeExplore(e)
 	case model.CmdPersuade:
 		r.completePersuade(e, order, persuades)
 	case model.CmdRecruit:
 		r.completeRecruit(e, order)
+	case model.CmdPillage:
+		r.completeTaxOrPillage(e, order)
 	case model.CmdTerrorize:
 		r.completeTerrorize(e, order)
 	case model.CmdWait:

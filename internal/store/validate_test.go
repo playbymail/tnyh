@@ -82,4 +82,25 @@ func TestValidateState_Invariants(t *testing.T) {
 	if err := ValidateState(s4); err == nil || !strings.Contains(err.Error(), "thing count") {
 		t.Fatalf("expected negative thing count error, got %v", err)
 	}
+
+	// Out-of-range Place.Damage
+	s5 := validBaseState()
+	s5.Entities[1].Place.Damage = model.MaxPlaceDamage + 1
+	if err := ValidateState(s5); err == nil || !strings.Contains(err.Error(), "place damage") {
+		t.Fatalf("expected place damage error, got %v", err)
+	}
+
+	// Negative Unit.MercenarySalary
+	s6 := validBaseState()
+	s6.Entities[100].Unit.MercenarySalary = -10
+	if err := ValidateState(s6); err == nil || !strings.Contains(err.Error(), "mercenary salary") {
+		t.Fatalf("expected mercenary salary error, got %v", err)
+	}
+
+	// Negative Unit.ContractLunes
+	s7 := validBaseState()
+	s7.Entities[100].Unit.ContractLunes = -1
+	if err := ValidateState(s7); err == nil || !strings.Contains(err.Error(), "contract lunes") {
+		t.Fatalf("expected contract lunes error, got %v", err)
+	}
 }

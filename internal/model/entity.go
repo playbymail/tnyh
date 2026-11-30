@@ -25,24 +25,42 @@ type PlaceData struct {
 	Terrain    TerrainID     `json:"terrain"`
 	Population int           `json:"population"`
 	Walls      int           `json:"walls,omitempty"`
+	Damage     int           `json:"damage,omitempty"`
 	Exits      []Exit        `json:"exits,omitempty"`
 	Market     []MarketEntry `json:"market,omitempty"`
 }
 
+// HealthPct returns the effective economic health percentage (10..100) for a Place.
+func (p *PlaceData) HealthPct() int {
+	if p == nil {
+		return 100
+	}
+	dmg := p.Damage
+	if dmg < 0 {
+		dmg = 0
+	}
+	if dmg > MaxPlaceDamage {
+		dmg = MaxPlaceDamage
+	}
+	return 100 - dmg
+}
+
 // UnitData holds fields specific to Character/Unit entities.
 type UnitData struct {
-	Species     SpeciesID       `json:"species"`
-	Count       int             `json:"count"`
-	Armor       int             `json:"armor"`
-	Silver      int             `json:"silver"`
-	Skills      map[SkillID]int `json:"skills,omitempty"`
-	Morale      int             `json:"morale"`
-	Wounds      int             `json:"wounds,omitempty"`
-	CaptiveOf   EntityID        `json:"captive_of,omitempty"`
-	IsPlayer    bool            `json:"is_player,omitempty"`
-	IsMercenary bool            `json:"is_mercenary,omitempty"`
-	IsIllusion  bool            `json:"is_illusion,omitempty"`
-	Dead        bool            `json:"dead,omitempty"`
+	Species         SpeciesID       `json:"species"`
+	Count           int             `json:"count"`
+	Armor           int             `json:"armor"`
+	Silver          int             `json:"silver"`
+	Skills          map[SkillID]int `json:"skills,omitempty"`
+	Morale          int             `json:"morale"`
+	Wounds          int             `json:"wounds,omitempty"`
+	CaptiveOf       EntityID        `json:"captive_of,omitempty"`
+	IsPlayer        bool            `json:"is_player,omitempty"`
+	IsMercenary     bool            `json:"is_mercenary,omitempty"`
+	MercenarySalary int             `json:"mercenary_salary,omitempty"`
+	ContractLunes   int             `json:"contract_lunes,omitempty"`
+	IsIllusion      bool            `json:"is_illusion,omitempty"`
+	Dead            bool            `json:"dead,omitempty"`
 }
 
 // VehicleData holds fields specific to Vehicle (Ship) entities.

@@ -46,9 +46,12 @@ func (r *Runner) runWeeklyStubs() {
 	r.reports.LogEngine("Day %d (week %d): weekly prisoner escape check: not implemented", r.clock, r.clock/model.DaysPerWeek)
 }
 
-// runEndOfLuneStubs executes the deferred end-of-Lune pipeline phases (§9.1).
-func (r *Runner) runEndOfLuneStubs() {
+// runEndOfLunePhase1Stub logs the deferred End-of-Lune Phase 1 market clearing stub (spec/lifecycle.md §4.4).
+func (r *Runner) runEndOfLunePhase1Stub() {
 	r.reports.LogEngine("End of Lune (Phase 1): market clearing & price updates: not implemented")
-	r.reports.LogEngine("End of Lune (Phase 2): monthly upkeep & mercenary salaries: not implemented")
+}
+
+// runEndOfLunePhase3Stub logs the deferred End-of-Lune Phase 3 magic/healing/drowning stub (spec/lifecycle.md §4.4).
+func (r *Runner) runEndOfLunePhase3Stub() {
 	r.reports.LogEngine("End of Lune (Phase 3): magic decay, undead decay, healing & drowning: not implemented")
 }

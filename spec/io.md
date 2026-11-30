@@ -122,6 +122,7 @@ Player: <PC.Name> [<PC.ID>]
 <obs_id>: Sees <PlaceName> [<place_id>]:
 <obs_id>:     Place, <TerrainName> [<terrain_id>], population <families>
 <obs_id>:     Walls: <walls_rating>                                      # only if Walls > 0
+<obs_id>:     Economic damage: <damage>%                                 # only if Damage > 0
 <obs_id>:     wearing the colors of <lord_id>                            # only if Place.Lord != 0
 <obs_id>:     direction <dir_id>, <DirName>, is <TerrainName>            # exits only if showExits
 <obs_id>:         goes to <DestName> [<dest_id>], <days> days            # omits ", <days> days" for sub-locations

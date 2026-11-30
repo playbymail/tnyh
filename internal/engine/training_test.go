@@ -134,9 +134,9 @@ study 1 28
 		t.Fatal(err)
 	}
 
-	// Scholar paid 49s upfront for STUDY 13 42 -> 451s left, 14 days remaining.
-	if s.Entities[101].Silver() != 451 {
-		t.Fatalf("expected Scholar silver=451, got %d", s.Entities[101].Silver())
+	// Scholar paid 49s upfront for STUDY 13 42 plus 22s upkeep (Armor 2 + Oratory 10*2) -> 429s left, 14 days remaining.
+	if s.Entities[101].Silver() != 429 {
+		t.Fatalf("expected Scholar silver=429, got %d", s.Entities[101].Silver())
 	}
 	if s.Entities[101].ActiveOrder == nil || s.Entities[101].ActiveOrder.RemainingDays != 14 {
 		t.Fatalf("expected Scholar STUDY active with 14d remaining, got %+v", s.Entities[101].ActiveOrder)
@@ -232,23 +232,23 @@ study 3 28
 		t.Fatal(err)
 	}
 
-	// 101 failed (horses under 102 are not directly beneath 101) and kept all 500 silver.
-	if s.Entities[101].SkillLevel(model.SkillCavalry) != 0 || s.Entities[101].Silver() != 500 {
+	// 101 failed (horses under 102 are not directly beneath 101) and only paid 2s upkeep -> 498 silver.
+	if s.Entities[101].SkillLevel(model.SkillCavalry) != 0 || s.Entities[101].Silver() != 498 {
 		t.Fatalf("Commander should fail Cavalry study without direct horses: cav=%d silver=%d",
 			s.Entities[101].SkillLevel(model.SkillCavalry), s.Entities[101].Silver())
 	}
-	// 102 succeeded: Cavalry L0->L1 costs (20+3)*3 = 69s -> 431s left; Remount Herd drops 5 -> 2.
-	if s.Entities[102].SkillLevel(model.SkillCavalry) != 1 || s.Entities[102].Silver() != 431 {
-		t.Fatalf("Troopers expected cav=1 silver=431, got cav=%d silver=%d",
+	// 102 succeeded: Cavalry L0->L1 costs (20+3)*3 = 69s, minus 18s upkeep ((3+3)*3) -> 413s left; Remount Herd drops 5 -> 2.
+	if s.Entities[102].SkillLevel(model.SkillCavalry) != 1 || s.Entities[102].Silver() != 413 {
+		t.Fatalf("Troopers expected cav=1 silver=413, got cav=%d silver=%d",
 			s.Entities[102].SkillLevel(model.SkillCavalry), s.Entities[102].Silver())
 	}
 	if s.Entities[103].Thing.Count != 2 {
 		t.Fatalf("expected Remount Herd count=2, got %d", s.Entities[103].Thing.Count)
 	}
-	// 104 succeeded: Cavalry L0->L1 costs 23*2 = 46s, plus salvaged 50+25=75s -> 500-46+75 = 529s.
+	// 104 succeeded: Cavalry L0->L1 costs 23*2 = 46s, plus salvaged 50+25=75s, minus 8s upkeep ((2+2)*2) -> 521s.
 	// Pack Mare (105) deleted, Warhorse (106) marked dead, Banner (107) spliced up to 104!
-	if s.Entities[104].SkillLevel(model.SkillCavalry) != 1 || s.Entities[104].Silver() != 529 {
-		t.Fatalf("Scouts expected cav=1 silver=529, got cav=%d silver=%d",
+	if s.Entities[104].SkillLevel(model.SkillCavalry) != 1 || s.Entities[104].Silver() != 521 {
+		t.Fatalf("Scouts expected cav=1 silver=521, got cav=%d silver=%d",
 			s.Entities[104].SkillLevel(model.SkillCavalry), s.Entities[104].Silver())
 	}
 	if s.Entities[105] != nil {
@@ -269,9 +269,10 @@ study 3 28
 	if _, err := engine.RunTurn(s, nil, []*model.ParsedOrderFile{pf2}); err != nil {
 		t.Fatal(err)
 	}
-	// Cost at L1 for 7 days (1 week), count 2: (2 + 3/9) * 1 * 2 = 4s -> 529 - 4 = 525s.
-	if s.Entities[104].Silver() != 525 {
-		t.Fatalf("expected Scouts L1->L2 study without horses to cost 4s (525 left), got %d", s.Entities[104].Silver())
+	// Cost at L1 for 7 days (1 week), count 2: (2 + 3/9) * 1 * 2 = 4s, plus Phase 2 upkeep (depends on whether L2 succeeded).
+	wantSilver := 521 - 4 - engine.UnitMonthlyUpkeep(s.Entities[104])
+	if s.Entities[104].Silver() != wantSilver {
+		t.Fatalf("expected Scouts L1->L2 study without horses to leave %d silver, got %d", wantSilver, s.Entities[104].Silver())
 	}
 }
 
@@ -389,20 +390,23 @@ armor 2
 		t.Fatal(err)
 	}
 
-	if s.Entities[101].Unit.Armor != 5 || s.Entities[101].Silver() != 100 {
-		t.Fatalf("Free Knight expected armor=5 silver=100, got armor=%d silver=%d",
+	// Free Knight paid 0 for ARMOR retraining, then 20s Phase 2 upkeep (Armor 5 + Melee 3*5) -> 80s.
+	if s.Entities[101].Unit.Armor != 5 || s.Entities[101].Silver() != 80 {
+		t.Fatalf("Free Knight expected armor=5 silver=80, got armor=%d silver=%d",
 			s.Entities[101].Unit.Armor, s.Entities[101].Silver())
 	}
 	if s.Entities[102].Unit.Armor != 2 || s.Entities[102].Silver() != 0 {
 		t.Fatalf("Stripped Guard expected armor=2 silver=0, got armor=%d silver=%d",
 			s.Entities[102].Unit.Armor, s.Entities[102].Silver())
 	}
-	if s.Entities[103].Unit.Armor != 3 || s.Entities[103].Silver() != 22 {
-		t.Fatalf("Spellswords expected partial armor=3 silver=22, got armor=%d silver=%d",
+	// Spellswords had 22s after ARMOR 2->3, then spent all 22s toward 42s Phase 2 upkeep -> 0s left.
+	if s.Entities[103].Unit.Armor != 3 || s.Entities[103].Silver() != 0 {
+		t.Fatalf("Spellswords expected partial armor=3 silver=0, got armor=%d silver=%d",
 			s.Entities[103].Unit.Armor, s.Entities[103].Silver())
 	}
-	if s.Entities[104].Unit.Armor != 3 || s.Entities[104].Silver() != 10 {
-		t.Fatalf("Wights expected armor=3 silver=10, got armor=%d silver=%d",
+	// Wights spent 20s retraining + 6s upkeep (Armor 3 * Count 2) -> 4s left.
+	if s.Entities[104].Unit.Armor != 3 || s.Entities[104].Silver() != 4 {
+		t.Fatalf("Wights expected armor=3 silver=4, got armor=%d silver=%d",
 			s.Entities[104].Unit.Armor, s.Entities[104].Silver())
 	}
 	if s.Entities[105].Unit.Armor != 5 {
@@ -460,11 +464,11 @@ armor 6
 	}
 
 	// After Turn 0 (28 days): both reached Armor 5, and ARMOR 6 is at PendingOrders[0].
-	// Sworn Vassal PC paid 1 + 2 + 3 + 4 = 10 silver -> 90s left.
+	// Sworn Vassal PC paid 1 + 2 + 3 + 4 = 10 silver retraining + 5s Phase 2 upkeep -> 85s left.
 	if s.Entities[101].Unit.Armor != 5 || len(s.Entities[101].PendingOrders) != 2 || s.Entities[101].PendingOrders[0].Command != model.CmdArmor {
 		t.Fatalf("Juggernaut turn 0 state wrong: armor=%d pending=%+v", s.Entities[101].Unit.Armor, s.Entities[101].PendingOrders)
 	}
-	if s.Entities[201].Unit.Armor != 5 || s.Entities[201].Silver() != 90 {
+	if s.Entities[201].Unit.Armor != 5 || s.Entities[201].Silver() != 85 {
 		t.Fatalf("Vassal PC turn 0 state wrong: armor=%d silver=%d", s.Entities[201].Unit.Armor, s.Entities[201].Silver())
 	}
 	if err := store.ValidateState(res0.State); err != nil {
@@ -481,8 +485,9 @@ armor 6
 	if s.Entities[101].Unit.Armor != 6 {
 		t.Fatalf("Juggernaut expected armor=6 in turn 1, got %d", s.Entities[101].Unit.Armor)
 	}
-	if s.Entities[201].Unit.Armor != 5 || s.Entities[201].Silver() != 90 {
-		t.Fatalf("Vassal PC should keep armor=5 silver=90 after CANCEL, got armor=%d silver=%d",
+	// Vassal PC pays 5s upkeep in turn 1 (85 -> 80) and stays Armor 5.
+	if s.Entities[201].Unit.Armor != 5 || s.Entities[201].Silver() != 80 {
+		t.Fatalf("Vassal PC should keep armor=5 silver=80 after CANCEL + upkeep, got armor=%d silver=%d",
 			s.Entities[201].Unit.Armor, s.Entities[201].Silver())
 	}
 	rep1 := res1.PlayerReports[101]

@@ -61,15 +61,15 @@ func TestDesertionReParentsChildrenAndDropsMorale(t *testing.T) {
 	// Stack: 101 > 102 > 103 in Plains (2). 102 moves East (14d) without DROP -> deserts!
 	s.Entities[101] = &model.Entity{
 		ID: 101, Name: "Leader", Kind: model.KindUnit, Location: 2,
-		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 1, Armor: 3, Morale: 75, IsPlayer: true},
+		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 1, Armor: 3, Silver: 100, Morale: 75, IsPlayer: true},
 	}
 	s.Entities[102] = &model.Entity{
 		ID: 102, Name: "Deserter", Kind: model.KindUnit, Location: 2, Lord: 101, Loyalty: 50, StackParent: 101,
-		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Morale: 75},
+		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Silver: 100, Morale: 75},
 	}
 	s.Entities[103] = &model.Entity{
 		ID: 103, Name: "Rearguard", Kind: model.KindUnit, Location: 2, Lord: 101, Loyalty: 50, StackParent: 102,
-		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Morale: 75},
+		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Silver: 100, Morale: 75},
 	}
 
 	pf, err := orders.ParseOrderFile(101, "Entity 102, Deserter\nOrders: 1\nmove 3\n")

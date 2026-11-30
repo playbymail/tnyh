@@ -92,14 +92,17 @@ pay 105 120
 		t.Fatal(err)
 	}
 
-	if s.Entities[101].Silver() != 150 {
-		t.Fatalf("expected Patron silver=150, got %d", s.Entities[101].Silver())
+	// End-of-Lune Phase 2 deducts monthly upkeep:
+	// Patron (1*2=2): 150-2=148; Aide (1*2=2): 400-2=398;
+	// Merc Captain (2*5*4=40): 180-40=140; Merc Trooper (2*5*4=40): 120-40=80.
+	if s.Entities[101].Silver() != 148 {
+		t.Fatalf("expected Patron silver=148, got %d", s.Entities[101].Silver())
 	}
-	if s.Entities[102].Silver() != 400 {
-		t.Fatalf("expected Aide silver=400, got %d", s.Entities[102].Silver())
+	if s.Entities[102].Silver() != 398 {
+		t.Fatalf("expected Aide silver=398, got %d", s.Entities[102].Silver())
 	}
-	if s.Entities[104].Silver() != 180 || s.Entities[105].Silver() != 120 {
-		t.Fatalf("expected Merc Captain=180, Merc Trooper=120, got %d, %d", s.Entities[104].Silver(), s.Entities[105].Silver())
+	if s.Entities[104].Silver() != 140 || s.Entities[105].Silver() != 80 {
+		t.Fatalf("expected Merc Captain=140, Merc Trooper=80, got %d, %d", s.Entities[104].Silver(), s.Entities[105].Silver())
 	}
 	if s.Entities[201].Silver() != 0 {
 		t.Fatalf("expected Rival Merc silver=0, got %d", s.Entities[201].Silver())
@@ -157,9 +160,9 @@ Names:
 		t.Fatal(err)
 	}
 
-	// King Loric spent 550 + 230 + 600 + 100 = 1480, leaving 520 silver.
-	if s.Entities[101].Silver() != 520 {
-		t.Fatalf("expected King Loric silver=520, got %d", s.Entities[101].Silver())
+	// King Loric spent 550 + 230 + 600 + 100 = 1480, leaving 520 silver, minus 4s upkeep = 516.
+	if s.Entities[101].Silver() != 516 {
+		t.Fatalf("expected King Loric silver=516, got %d", s.Entities[101].Silver())
 	}
 
 	u500 := s.Entities[500]
@@ -177,9 +180,9 @@ Names:
 		t.Fatalf("expected unit 500 to have dropped from stack on Day 0, parent=%d", u500.StackParent)
 	}
 	// Unskilled Armor 5 in unowned Capital: req = 5 + 5 = 10s/recruit.
-	// RECRUIT 5 30 -> recruits 3 men for 30 silver -> Count = 1 + 3 = 4, Silver = 230 - 30 = 200.
-	if u500.Unit.Count != 4 || u500.Silver() != 200 {
-		t.Fatalf("expected unit 500 count=4 silver=200, got count=%d silver=%d", u500.Unit.Count, u500.Silver())
+	// RECRUIT 5 30 -> recruits 3 men for 30 silver -> Count = 1 + 3 = 4, Silver = 230 - 30 - 20(upkeep) = 180.
+	if u500.Unit.Count != 4 || u500.Silver() != 180 {
+		t.Fatalf("expected unit 500 count=4 silver=180, got count=%d silver=%d", u500.Unit.Count, u500.Silver())
 	}
 	if s.Entities[1].Place.Population != 4997 {
 		t.Fatalf("expected Capital population 4997, got %d", s.Entities[1].Place.Population)
@@ -192,8 +195,9 @@ Names:
 	if u501.Name != "Unit 501" {
 		t.Fatalf("expected auto-generated name %q, got %q", "Unit 501", u501.Name)
 	}
-	// Unit 501 received 100 silver and delegated STUDY 1 28 (Administration L0->L1 costs 21 silver, 100% success).
-	if u501.StackParent != 101 || u501.Unit.Armor != 9 || u501.Silver() != 79 || u501.SkillLevel(model.SkillAdministration) != 1 {
+	// Unit 501 received 100 silver and delegated STUDY 1 28 (Administration L0->L1 costs 21 silver, 100% success),
+	// minus Phase 2 upkeep (Armor 9 + Admin 1*9 = 18s) -> 100 - 21 - 18 = 61 silver.
+	if u501.StackParent != 101 || u501.Unit.Armor != 9 || u501.Silver() != 61 || u501.SkillLevel(model.SkillAdministration) != 1 {
 		t.Fatalf("unexpected unit 501 state: parent=%d armor=%d silver=%d admin=%d",
 			u501.StackParent, u501.Unit.Armor, u501.Silver(), u501.SkillLevel(model.SkillAdministration))
 	}
@@ -258,8 +262,9 @@ Names:
 	if u500.Name != "Unit 500" {
 		t.Fatalf("expected fallback name Unit 500 on collision, got %q", u500.Name)
 	}
-	if u500.Silver() != 100 || s.Entities[101].Silver() != 0 {
-		t.Fatalf("expected clamped grant=100, lord silver=0; got u500=%d lord=%d", u500.Silver(), s.Entities[101].Silver())
+	// Unit 500 received clamped grant 100s minus 1s upkeep (Armor 1) = 99s.
+	if u500.Silver() != 99 || s.Entities[101].Silver() != 0 {
+		t.Fatalf("expected clamped grant minus upkeep=99, lord silver=0; got u500=%d lord=%d", u500.Silver(), s.Entities[101].Silver())
 	}
 	if s.Entities[101].Lord != 0 {
 		t.Fatalf("Lord accidentally executed discarded SWEAR order! lord=%d", s.Entities[101].Lord)
@@ -338,7 +343,7 @@ func TestRecruitRestrictionsSkillsOwnershipAndPopCap(t *testing.T) {
 	s.Entities[102] = &model.Entity{
 		ID: 102, Name: "Veterans", Kind: model.KindUnit, Location: 1, Lord: 101, Loyalty: 60,
 		Unit: &model.UnitData{
-			Species: model.SpeciesHuman, Count: 2, Armor: 3, Silver: 500, Morale: 75,
+			Species: model.SpeciesHuman, Count: 2, Armor: 3, Silver: 600, Morale: 75,
 			Skills: map[model.SkillID]int{model.SkillMelee: 3},
 		},
 	}
@@ -390,13 +395,13 @@ recruit 5 100
 	if s.Entities[101].Unit.Count != 1 {
 		t.Fatalf("PC should not recruit, count=%d", s.Entities[101].Unit.Count)
 	}
-	// Veterans: 456 / 114 = 4 exact -> count 2+4=6, silver 500-456=44
-	if s.Entities[102].Unit.Count != 6 || s.Entities[102].Silver() != 44 {
-		t.Fatalf("Veterans expected count=6 silver=44, got count=%d silver=%d", s.Entities[102].Unit.Count, s.Entities[102].Silver())
+	// Veterans: 456 / 114 = 4 exact -> count 2+4=6, silver 600-456-72(upkeep)=72
+	if s.Entities[102].Unit.Count != 6 || s.Entities[102].Silver() != 72 {
+		t.Fatalf("Veterans expected count=6 silver=72, got count=%d silver=%d", s.Entities[102].Unit.Count, s.Entities[102].Silver())
 	}
-	// Village Recruiter: popCap=1 -> count 1+1=2, spent = (100*1)/5 = 20 -> silver 180, Hills pop = 19
-	if s.Entities[103].Unit.Count != 2 || s.Entities[103].Silver() != 180 {
-		t.Fatalf("Village Recruiter expected count=2 silver=180, got count=%d silver=%d", s.Entities[103].Unit.Count, s.Entities[103].Silver())
+	// Village Recruiter: popCap=1 -> count 1+1=2, spent = (100*1)/5 = 20, minus 10s upkeep -> silver 170, Hills pop = 19
+	if s.Entities[103].Unit.Count != 2 || s.Entities[103].Silver() != 170 {
+		t.Fatalf("Village Recruiter expected count=2 silver=170, got count=%d silver=%d", s.Entities[103].Unit.Count, s.Entities[103].Silver())
 	}
 	if s.Entities[3].Place.Population != 19 {
 		t.Fatalf("Hills expected pop=19, got %d", s.Entities[3].Place.Population)

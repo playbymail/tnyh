@@ -183,21 +183,28 @@ Invoked when `actor` executes `TERRORIZE` (and intended for `PILLAGE` once imple
 - **Cavalry L0 -> L1 Horse Prerequisite**:
   - Requires `>= Actor.Unit.Count` total horses across direct stack children (`StackChildren(Actor.ID)` in ascending `EntityID` order), accepting both `KindThing` (`Thing.CommodityID == CommodityHorse (1)`, quantity `Thing.Quantity()`) and living `KindUnit` (`Unit.Species == SpeciesHorse (1)`, quantity `Unit.Count`).
   - Consumes `Actor.Unit.Count` horses upfront at `STUDY` start; if a child entity is fully consumed, any silver it holds transfers to `Actor`, its `StackChildren` splice up to `Actor.ID`, and the entity is deleted (`KindThing`) or marked `Dead = true, Count = 0, StackParent = 0` (`KindUnit`).
-- **`MonthlyMaintenanceCost(entity) -> int`** (used by `ARMOR` weekly retraining; basis for End-of-Lune Phase 2 upkeep):
+- **`MonthlyMaintenanceCost(entity) -> int`** (basis for `ARMOR` weekly retraining and End-of-Lune Phase 2 upkeep):
   - `0` if non-`Unit` or `Count <= 0`.
   - `armor = max(1, Unit.Armor)`.
   - `perFigure = armor + sum(level * armor for non-magic skills with level > 0) + sum(5 * level * armor for magic skills with level > 0)`.
   - Return `perFigure * Unit.Count`.
+- **`UnitMonthlyUpkeep(entity) -> int`** (End-of-Lune Phase 2 upkeep due):
+  - `0` if `entity == nil || entity.Kind != KindUnit || entity.Unit == nil || entity.IsDead() || entity.Unit.Count <= 0 || entity.Unit.IsIllusion`.
+  - If `entity.Unit.IsMercenary`: returns `entity.Unit.MercenarySalary` if `> 0`, else `2 * MonthlyMaintenanceCost(entity)`.
+  - Else: returns `MonthlyMaintenanceCost(entity)`.
 - **`ArmorRetrainWeekCost(entity) -> int`**:
   - `0` if unsworn player character (`IsPlayer() && Lord == 0`).
   - Else `MonthlyMaintenanceCost(entity)` (`* 5` if `Species == SpeciesUndead`).
+- **`GovernanceSkillLevel(actor, terrain) -> int`** (used by `TAX`):
+  - Primary terrain skill: `City -> Administration`; `Castle`/`Tower -> Stewardship`; `Steppe -> max(Farming, Herding)`; `Forest -> Forestry`; `Hills -> max(Herding, Tracking)`; `Mountains -> Mining`; other non-Ocean -> `max(Administration, Tracking)`.
+  - Return `max(primary, actor.SkillLevel(Administration) / 2)`.
 
 ### 8.2 Special Magic Units (`[GAP G7.2]`)
 - **Illusions (`IsIllusion`)**: Have a `Lord` and accept orders. `MOVE` always works. Orders requiring real power (combat, skill `USE`, selling) evaporate the illusion (except high-level near-real illusions). Can represent Units or Things, or conceal real forces. Cannot `RECRUIT` (`LOCKED`).
 - **Undead (`SpeciesUndead`)**: Slow; hindered by running water; decay over time; replenished by battles or raiding high-population places; generally disliked by NPCs; very expensive to change `ARMOR`.
 - **Demons (`SpeciesDemon`)**: High combat power, expensive maintenance, reliable while binding holds; rebel and turn `Hostile` (including against summoner) when binding weakens/expires or unpaid. `Armor` is immutable.
 
-### 8.3 Economy & Markets (`[GAP G6.3, G6.4, G6.5]`)
+### 8.3 Economy & Markets (`[GAP G6.5]`)
 - **Bazaar Market**: Imperfect market for luxury trade goods; prices drift with supply, demand, and provincial economic health.
 - **Trade Pioneering**: `SELL`ing an unlisted commodity may succeed (especially for distant goods) or fail.
-- **Governance Skills**: `Administration` (cities/provinces), `Farming` (agriculture), `Herding` (ranching), `Stewardship` (castles/fortresses), `Tracking` (trapping/herding), `Forestry` (forests), `Mining` (mountains) boost provincial economy/tax revenue and counter high-severity `TAX` damage.
+- **Governance Skills (`LOCKED` for `TAX`)**: `Administration`, `Farming`, `Herding`, `Stewardship`, `Tracking`, `Forestry`, and `Mining` boost `TAX` yield (`+10%`/level) and raise safe taxation severity (`2 + govLevel / 2`).

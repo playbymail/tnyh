@@ -151,6 +151,9 @@ func validateEntityPayload(e *model.Entity) error {
 		if e.Place == nil {
 			return fmt.Errorf("entity %d (%s): kind=place missing place payload", e.ID, e.Name)
 		}
+		if e.Place.Damage < 0 || e.Place.Damage > model.MaxPlaceDamage {
+			return fmt.Errorf("entity %d (%s): place damage %d must be in 0..%d", e.ID, e.Name, e.Place.Damage, model.MaxPlaceDamage)
+		}
 	case model.KindUnit:
 		if e.Unit == nil {
 			return fmt.Errorf("entity %d (%s): kind=unit missing unit payload", e.ID, e.Name)
@@ -160,6 +163,12 @@ func validateEntityPayload(e *model.Entity) error {
 		}
 		if e.Unit.Armor < 1 {
 			return fmt.Errorf("entity %d (%s): armor %d must be >= 1", e.ID, e.Name, e.Unit.Armor)
+		}
+		if e.Unit.MercenarySalary < 0 {
+			return fmt.Errorf("entity %d (%s): mercenary salary %d must be >= 0", e.ID, e.Name, e.Unit.MercenarySalary)
+		}
+		if e.Unit.ContractLunes < 0 {
+			return fmt.Errorf("entity %d (%s): contract lunes %d must be >= 0", e.ID, e.Name, e.Unit.ContractLunes)
 		}
 	case model.KindVehicle:
 		if e.Vehicle == nil {

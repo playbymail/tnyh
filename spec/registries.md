@@ -108,7 +108,7 @@ Authoritative ID tables and consolidated index of unspecified `[GAP]` items.
 
 ## 7. Skills (`SkillID`)
 
-### 7.1 Skill Table (`LOCKED` IDs; effect formulas `[GAP G3.4, G3.5, G6.1, G6.3, G6.4, G7.2]`)
+### 7.1 Skill Table (`LOCKED` IDs; effect formulas `[GAP G3.4, G3.5, G7.2]`)
 
 - `IsCombat()` = `{2 (Archery), 3 (Cavalry), 13 (Melee)}`.
 - `IsMagic()` = `32 <= id <= 41`.
@@ -159,8 +159,8 @@ Authoritative ID tables and consolidated index of unspecified `[GAP]` items.
 
 - `[GAP G3.4]` Source order examples reference `Engineering [57]`, which is absent from the official skill table.
 
-### 7.2 Magic Cost Ordering (`LOCKED` for `STUDY` / `[GAP G6.2]` for monthly upkeep)
-Cheapest to most expensive (for both `STUDY` and monthly upkeep):
+### 7.2 Magic Cost Ordering (`LOCKED`)
+Cheapest to most expensive (for `STUDY`, `WORK`, and monthly upkeep):
 `1. Magic Resistance` -> `2. Fire` -> `3. Earth` -> `4. Air` -> `5. Water` -> `6. Scrying` -> `7. Necromancy` -> `8. Gatecraft` -> `9. Illusions` -> `10. Summoning`.
 
 ---
@@ -187,9 +187,6 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G4.4` | Booty split between victor and local peasants | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
 | `G4.5` | Capture probability, multi-attack lethality, weekly escape, `EXECUTE` | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [orders.md](orders.md#24-execute) |
 | `G4.6` | Wound tracking, natural/`Medicine` healing, drowning checks | [state.md](state.md#unitdata-kind--unit), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
-| `G6.2` | Monthly upkeep, downward stack flow & mercenary contracts | [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
-| `G6.3` | `WORK` income & risk formulas | [orders.md](orders.md#9-work) |
-| `G6.4` | `PILLAGE` / `TAX` revenue, economy damage & governance counters | [orders.md](orders.md#23-pillage--tax) |
 | `G6.5` | Bazaar market clearing, order books, price drift & pioneering | [state.md](state.md#placedata-kind--place-stored-in-mapjson), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28), [orders.md](orders.md#10-buy--11-sell) |
 | `G7.1` | Spotting / concealment vs detection math & color hiding | [subroutines.md](subroutines.md#7-observation--spotting) |
 | `G7.2` | Magic spells, illusion evaporation, undead/demon decay & binding | [subroutines.md](subroutines.md#82-special-magic-units-gap-g72) |

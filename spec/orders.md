@@ -22,7 +22,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | `5` | `DROP` | `0`-day | `0d` | `LOCKED` |
 | `6` | `JOIN` | `0`-day | `0d` | `LOCKED` |
 | `8` | `STUDY` | Timed | `p1` if `> 0` else `28d` | `LOCKED` |
-| `9` | `WORK` | Timed | `7d` | `STUBBED` |
+| `9` | `WORK` | Timed | `7d` | `LOCKED` |
 | `10` | `BUY` | Timed | `7d` | `STUBBED` |
 | `11` | `SELL` | Timed | `7d` | `STUBBED` |
 | `12` | `FOLLOW` | Timed | `28d` (varies) | `STUBBED` |
@@ -33,7 +33,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
 | `19` | `DECLARE` | `0`-day | `0d` | `LOCKED` |
 | `20` | `RECRUIT` | Timed | `14d` | `LOCKED` |
 | `21` | `FORM` | `0`-day | `0d` | `LOCKED` |
-| `23` | `PILLAGE` / `TAX` | Timed | `7d` | `STUBBED` |
+| `23` | `PILLAGE` / `TAX` | Timed | `7d` | `LOCKED` |
 | `24` | `EXECUTE` | Timed | `28d` | `STUBBED` |
 | `25` | `TERRORIZE` | Timed | `7d` | `LOCKED` |
 | `26` | `WAIT` | Timed | `p0` if `> 0` else `7d` | `LOCKED` |
@@ -319,6 +319,54 @@ Unused IDs: `7`, `13`, `17`, `22`.
     - If `Actor.Unit.Armor < NewRating`: prepend the same `ARMOR NewRating` order to the front of `Actor.PendingOrders` so the next `7`-day retraining step begins immediately (or on Day 0 of the next turn if completed on Day 28). Partial armor progress is preserved if silver runs out on a subsequent step or if `CANCEL`ed.
 - **Reports**: Logs start/step cost, completion/step gain (and continuation if still below target) to `Actor` and `engine.log`.
 
+### `23` `TAX` / `PILLAGE`
+- **Signatures**: `TAX [Place] [Severity]` / `PILLAGE [Place] [Severity]` | **Duration**: `7` days | **Status**: `LOCKED`
+- **Disambiguation**: Both verbs share numeric ID `23`. Named verbs preserve `"TAX"` or `"PILLAGE"`; numeric `23` resolves via `resolveVerbForOrder` checking `placeID = (Place != 0 ? Place : Actor.Location)`: `"TAX"` iff `UltimateLord(placeID) != 0 && UltimateLord(placeID) == UltimateLord(Actor.ID)`, else `"PILLAGE"`.
+- **Start & Completion Preconditions**:
+  - `Actor.Kind == KindUnit`, `Actor.Unit != nil`, `!Actor.Unit.IsIllusion`.
+  - `placeID = Place` if `Place != 0` else `Actor.Location`.
+  - `place = Entities[placeID]` exists, `place.Kind == KindPlace`, `place.Place != nil`, `Actor.Location == place.ID`.
+  - `place.Place.Terrain != TerrainOcean`, `place.Place.Population > 0`.
+  - If resolved verb is `"TAX"`: `UltimateLord(place.ID) != 0 && UltimateLord(place.ID) == UltimateLord(Actor.ID)` (must rule the place to `TAX`).
+- **Completion Formulas & State Mutations** (`severity = clamp(Severity, 1, 10)`, `healthPct = place.Place.HealthPct() = max(10, 100 - Damage)`):
+  - **`TAX`**:
+    - `govLevel = GovernanceSkillLevel(Actor, place.Place.Terrain)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)).
+    - `base = (place.Place.Population * severity * healthPct) / 2000`.
+    - `revenue = (base * (10 + govLevel)) / 10`; `Actor.AddSilver(revenue)`.
+    - `safeSev = 2 + govLevel / 2`. If `severity > safeSev`: `excess = severity - safeSev`; `place.Place.Damage = min(90, Damage + excess * 5)`; `place.Loyalty = ClampLoyalty(place.Loyalty - excess * 2)`; if `severity >= 7`, `popLoss = (Population * (severity - 6)) / 200` and `Population = max(0, Population - popLoss)`.
+  - **`PILLAGE`**:
+    - Invokes `TriggerGarrisons(Actor)`.
+    - `combatSkill = max(1, Melee + Archery + Cavalry)`; `forceCap = max(50, Actor.Unit.Count * combatSkill * 25)`.
+    - `raw = (place.Place.Population * severity * healthPct) / 1500`; `revenue = min(raw, forceCap)`; `Actor.AddSilver(revenue)`.
+    - `place.Place.Damage = min(90, Damage + severity * 4)`.
+    - `popLoss = (place.Place.Population * severity) / 200`; `place.Place.Population = max(0, Population - popLoss)`.
+    - If `place.Lord != 0`: notifies `place.Lord` (and if `UltimateLord(place.ID) == UltimateLord(Actor.ID)`, drops `place.Loyalty = ClampLoyalty(place.Loyalty - severity * 3)`).
+- **Reports**: Logs revenue, damage, and population/loyalty impacts to `Actor`, `place.Lord` (on `PILLAGE`), and `engine.log`.
+
+### `9` `WORK`
+- **Signature**: `WORK Skill [Intensity]` | **Duration**: `7` days | **Status**: `LOCKED`
+- **Intent**: Earn silver directly using a known skill for one week; `Intensity` (`0..10`) scales both reward and risk.
+- **Start & Completion Preconditions**:
+  - `Actor.Kind == KindUnit`, `Actor.Unit != nil`, `!Actor.Unit.IsIllusion` (Places, Things, Vehicles rejected).
+  - `place = Entities[Actor.Location]` exists, `place.Kind == KindPlace`, `place.Place != nil`, `place.Place.Terrain != TerrainOcean`, `place.Place.Population > 0`.
+  - `Skill.IsValid()` and `Actor.SkillLevel(Skill) >= 1`.
+  - `Intensity >= 0` (values `> 10` clamped to `10`).
+- **Completion Formulas & State Mutations**:
+  - `popPct`: `150` (`Pop >= 10000`), `120` (`>= 3000`), `100` (`>= 1000`), `75` (`>= 500`), `50` (`< 500`).
+  - `wealthPct = max(10, (popPct * place.Place.HealthPct()) / 100)`.
+  - `base = max(1, (Actor.Unit.Count * level * (4 + intensity) * wealthPct) / 100)`.
+  - **Skill-Class Dispatch** (all RNG via `Runner.rng`):
+    - **`Entertainment` (5)**: Safe. `earned = base` (`* 125 / 100` troupe bonus if `Count > 1`); `Actor.AddSilver(earned)`.
+    - **`Gaming` (7)**: `winChance = clamp(0.45 + 0.04*level - 0.02*intensity, 0.15, 0.85)`. Win: `earned = max(1, base*(10+intensity)/10)`, `Actor.AddSilver(earned)`. Loss: `stake = max(1, base*(5+intensity)/10)`, `lost = min(Actor.Silver(), stake)`, `Actor.AddSilver(-lost)`.
+    - **Combat (`Melee`, `Archery`, `Cavalry`)**: `risk = clamp(0.05*intensity - 0.02*level - 0.015*Armor, 0.0, 0.75)`. If `intensity > 0 && rng < risk`: mishap (`0` silver, `Morale -= 5`, if `Count > 1` -> `Count -= 1`, else `Wounds += 1`). Else: `earned = (base * 150) / 100`, `Actor.AddSilver(earned)`.
+    - **Criminal (`Stealth`, `Intrigue`)**:
+      - `Stealth`: inspects all living `KindUnit` members of `StackMembers(Actor.ID)`. `unskilledBodies` = total `Count` of stack units with `Stealth == 0`; `effLevel` = integer average of `Stealth` across stealthy stack units. `risk = clamp(0.05*intensity + 0.03*unskilledBodies - 0.025*effLevel, 0.0, 0.85)`.
+      - `Intrigue`: `risk = clamp(0.05*intensity - 0.025*level, 0.0, 0.80)`.
+      - If `(intensity > 0 || (skill == Stealth && unskilledBodies > 0)) && rng < risk`: caught (`0` silver, invokes `TriggerGarrisons(Actor)`, `Morale -= 5`, if `Count > 1` -> `Count -= 1`, else `Wounds += 1`). Else: `earned = (base * 160) / 100`, `Actor.AddSilver(earned)`.
+    - **Magic (`skill.IsMagic()`)**: `scaled = (base * (100 + 25*MagicCostRank)) / 100`. If `rng < 0.20 + 0.02*intensity`: `0` silver (and `Wounds += 1` if `intensity >= 7`). Else: `earned = max(1, int(scaled * (0.5 + 2.5*rng)))`, `Actor.AddSilver(earned)`.
+    - **Other Valid Skills**: Safe. `Medicine` = `150%`; `Trading`/`Scribe`/`Pottery`/`Herbalist` = `125%` in `City` or places with `len(Market) > 0`; all others = `100%`. `earned = max(1, (base * mult) / 100)`, `Actor.AddSilver(earned)`.
+- **Reports**: Logs work outcome (earnings, losses, injuries/casualties, or garrison alerts) to `Actor` and `engine.log`.
+
 ---
 
 ## 5. Exploration & Meta Directives
@@ -344,10 +392,6 @@ All commands below currently parse, schedule for their default duration, and emi
 - **Signature**: `USE [Skill] [Target] [Mod1] [Mod2]` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G3.5]`)
 - **Preserved Rules**: Execute skill-specific ability (magic, combat capture/duel, stealth theft, `Oratory`/`Intrigue` loyalty effects). Risk modifier `0` (paranoid) .. `10` (suicidal). May trigger combat. Combat-skill `USE` on an individual can capture (`> 1` attempt/turn risks killing).
 
-### `9` `WORK`
-- **Signature**: `WORK [Skill] [Options]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.3]`)
-- **Preserved Rules**: Earn silver with `Skill`; `Options` = intensity/risk (`0..10`). Disallowed for `Place` entities (Cities/Provinces). `Entertainment` safe (higher group payoff); `Gaming` can gain or lose silver; `Intrigue` blackmail (risky); `Medicine` high pay; `Stealth` larceny (uses whole stack).
-
 ### `10` `BUY` & `11` `SELL`
 - **Signatures**: `BUY Thing [From] Offer [Number]` / `SELL Thing [To] Price [Number]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.5]`)
 - **Preserved Rules**: Bid/offer up to `Number` (default `1`) at `Offer`/`Price` silver each against `From`/`To` (`0` = local market). For `SELL`, `Thing` must be stacked under seller. Pending bids/offers clear at End-of-Lune Phase 1. Trade pioneering allowed for unlisted commodities.
@@ -355,11 +399,6 @@ All commands below currently parse, schedule for their default duration, and emi
 ### `12` `FOLLOW`
 - **Signature**: `FOLLOW [Entity]` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G3.3]`)
 - **Preserved Rules**: Attempt to mirror `Entity`'s action for one order (best with same ultimate lord, same type, same start location). Exact duration (`28d` vs `1` target order) and target-disappearance semantics are `[GAP G3.3]`.
-
-### `23` `PILLAGE` / `TAX`
-- **Signatures**: `PILLAGE Place [Severity]` / `TAX Place [Severity]` | **Default Stub Duration**: `7` days | **Status**: `STUBBED` (`[GAP G6.4]`)
-- **Disambiguation (`LOCKED`)**: Both verbs share numeric ID `23`. By name, `Order.Verb` preserves `"PILLAGE"` or `"TAX"`. For numeric `23`, `resolveVerbForOrder` checks `placeID = (Place != 0 ? Place : Actor.Location)`: if `UltimateLord(placeID) != 0 && UltimateLord(placeID) == UltimateLord(Actor.ID)` -> `"TAX"`, else `"PILLAGE"`.
-- **Preserved Rules**: Extract silver from `Place` at `Severity` `1..10`. `PILLAGE` damages economy/population and triggers `TriggerGarrisons(Actor)`. `TAX` is used by the ruler; high severity damages economy unless countered by governance skills.
 
 ### `24` `EXECUTE`
 - **Signature**: `EXECUTE Captive` | **Default Stub Duration**: `28` days | **Status**: `STUBBED` (`[GAP G4.5]`)

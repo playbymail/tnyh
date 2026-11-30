@@ -37,6 +37,9 @@ func (r *Runner) observePlace(observer *model.Entity, showExits bool) {
 	if place.Place.Walls > 0 {
 		r.reports.LogEntity(observer.ID, "    Walls: %d", place.Place.Walls)
 	}
+	if place.Place.Damage > 0 {
+		r.reports.LogEntity(observer.ID, "    Economic damage: %d%%", place.Place.Damage)
+	}
 	if place.Lord != 0 {
 		r.reports.LogEntity(observer.ID, "    wearing the colors of %d", place.Lord)
 	}
