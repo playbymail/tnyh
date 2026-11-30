@@ -44,6 +44,8 @@ type playResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 	// Reports lists the players that received a report from a run.
 	Reports []model.EntityID `json:"reports,omitempty"`
+	// Lines are the report lines a report command printed.
+	Lines []string `json:"lines,omitempty"`
 	// Entity is the entity a show command printed.
 	Entity *model.Entity `json:"entity,omitempty"`
 }
@@ -72,6 +74,7 @@ var playCommands = map[string]func(p *player, raw []byte, res *playResult) error
 	"assert_entity": (*player).assertEntity,
 	"assert_place":  (*player).assertPlace,
 	"assert_report": (*player).assertReport,
+	"report":        (*player).report,
 }
 
 // cmdPlay runs JSONL play scripts against os.Stdin and os.Stdout.
@@ -107,6 +110,7 @@ Commands:
   {"do":"assert_place","id":3,"lord":101,"peasant_silver_min":1}
   {"do":"assert_report","player":101,"contains":"Battle outcome","lacks":"Killed"}
   {"do":"assert_report","engine_log":true,"contains":"Naval battle"}
+  {"do":"report","player":101,"grep":"105: Day"}      print matching report lines (no check)
 Every command also accepts "comment" and "expect_error".
 
 Flags:
@@ -454,12 +458,13 @@ func (p *player) run(raw []byte, res *playResult) error {
 		// RunTurn mutates the world in place; a failed turn leaves it as it was, as tnyh run does by not saving.
 		result, err := engine.RunTurn(p.state, p.chars, p.orders)
 		p.chars, p.orders = nil, nil
+		// After a failed turn, assert_report must not read an earlier turn's reports.
 		if err != nil {
-			p.state = before
+			p.state, p.last = before, nil
 			return fmt.Errorf("run turn %d: %w", turn, err)
 		}
 		if err := store.ValidateState(result.State); err != nil {
-			p.state = before
+			p.state, p.last = before, nil
 			return fmt.Errorf("turn %d produced an invalid state: %w", turn, err)
 		}
 		p.state, p.last, p.lastTurn = result.State, result, turn
@@ -700,22 +705,12 @@ func (p *player) assertReport(raw []byte, res *playResult) error {
 	if err != nil {
 		return err
 	}
-	if p.last == nil {
-		return fmt.Errorf("%w: no reports yet: run a turn first", errBad)
-	}
-	if (cmd.Player == 0) == !cmd.EngineLog {
-		return fmt.Errorf("%w: assert_report needs exactly one of player or engine_log", errBad)
-	}
 	if cmd.Contains == "" && cmd.Lacks == "" {
 		return fmt.Errorf("%w: assert_report needs contains or lacks", errBad)
 	}
-	text, what := p.last.EngineLog, "engine log"
-	if !cmd.EngineLog {
-		var ok bool
-		if text, ok = p.last.PlayerReports[cmd.Player]; !ok {
-			return fmt.Errorf("%w: player %d got no report in turn %d", errExpect, cmd.Player, p.lastTurn)
-		}
-		what = fmt.Sprintf("report of player %d", cmd.Player)
+	text, what, err := p.reportText(cmd.Player, cmd.EngineLog)
+	if err != nil {
+		return err
 	}
 	if cmd.Contains != "" {
 		for line := range strings.Lines(text) {
@@ -731,5 +726,50 @@ func (p *player) assertReport(raw []byte, res *playResult) error {
 	if cmd.Lacks != "" && strings.Contains(text, cmd.Lacks) {
 		return fmt.Errorf("%w: %s of turn %d contains %q", errExpect, what, p.lastTurn, cmd.Lacks)
 	}
+	return nil
+}
+
+// reportText returns the last run's report for a player, or its engine log, and a name for it in messages.
+func (p *player) reportText(player model.EntityID, engineLog bool) (text, what string, err error) {
+	if p.last == nil {
+		return "", "", fmt.Errorf("%w: no reports yet: run a turn first", errBad)
+	}
+	if (player == 0) == !engineLog {
+		return "", "", fmt.Errorf("%w: needs exactly one of player or engine_log", errBad)
+	}
+	if engineLog {
+		return p.last.EngineLog, "engine log", nil
+	}
+	text, ok := p.last.PlayerReports[player]
+	if !ok {
+		return "", "", fmt.Errorf("%w: player %d got no report in turn %d", errExpect, player, p.lastTurn)
+	}
+	return text, fmt.Sprintf("report of player %d", player), nil
+}
+
+// report prints the lines of the last run's report, or engine log, that contain grep (every line when grep is empty).
+// It is for writing and debugging scripts; it checks nothing.
+func (p *player) report(raw []byte, res *playResult) error {
+	cmd, err := decode[struct {
+		common
+		Player    model.EntityID `json:"player"`
+		EngineLog bool           `json:"engine_log"`
+		Grep      string         `json:"grep"`
+	}](raw)
+	if err != nil {
+		return err
+	}
+	text, what, err := p.reportText(cmd.Player, cmd.EngineLog)
+	if err != nil {
+		return err
+	}
+	total := 0
+	for line := range strings.Lines(text) {
+		total++
+		if line = strings.TrimRight(line, "\n"); strings.Contains(line, cmd.Grep) {
+			res.Lines = append(res.Lines, line)
+		}
+	}
+	res.Outcome = fmt.Sprintf("%d of %d lines of the %s of turn %d", len(res.Lines), total, what, p.lastTurn)
 	return nil
 }

@@ -25,13 +25,14 @@ Unknown JSON members are rejected on every command, including inside `entity` an
 | `character` | `design` | Validates and queues a character design (`characters/*.json` schema) for the next run. |
 | `orders` | `player`, `lines` | Parses and queues one player's order file, one array element per line. Parser warnings appear in `warnings`. |
 | `seed` | `seed` | Sets `meta.rng_seed`. |
-| `run` | optional `times` (1 to 100) | Validates the world, runs turns, and validates every result. Queued input goes into the first turn only. A turn that fails leaves the world as it was before that turn, as `tnyh run` does by not saving it. |
+| `run` | optional `times` (1 to 100) | Validates the world, runs turns, and validates every result. Queued input goes into the first turn only, and after `times` the report commands see only the last turn's reports. A turn that fails leaves the world as it was before that turn, as `tnyh run` does by not saving it, and leaves no reports, so report commands fail until the next successful run. |
 | `show` | `id` | Prints the entity as `entity`. |
 | `save` | `dir` | Writes the world to `<dir>/turn-NNNN`, and the last run's reports into the turn it processed. |
 | `assert_meta` | any of `turn`, `year`, `lune` | `turn` is the next turn to run. |
 | `assert_entity` | `id`, plus any of `location`, `lord`, `stack_parent_id`, `loyalty`, `default_attitude`, `attitudes` (entity ID → attitude; 0 is unset), `garrison`, `pending_orders` (queued order count), `active_order` (verb of the order in progress, `""` for none), `active_days_left`, `silver`, `silver_min`, `silver_max`, and for units `count`, `count_min`, `count_max`, `morale`, `morale_min`, `morale_max`, `armor`, `dead`, `skills` (skill ID → level) | Reports every mismatch at once. |
 | `assert_place` | `id`, plus any of `lord`, `loyalty`, `population`, `walls`, `damage`, `peasant_silver`, `peasant_silver_min`, `peasant_silver_max` | |
-| `assert_report` | `player` or `engine_log: true`, plus `contains` and/or `lacks` | Checks the last run's report; `outcome` is the first line containing `contains`. |
+| `assert_report` | `player` or `engine_log: true`, plus `contains` and/or `lacks` | Checks the last run's report; `outcome` is the first line containing `contains`. `contains` must match within one line, but `lacks` fails if the text appears anywhere in the report, so give it an entity prefix such as `"102: Day 14: Battle"` to avoid matching other units' lines. |
+| `report` | `player` or `engine_log: true`, optional `grep` | Prints the last run's report lines containing `grep` (every line when empty) as `lines`. Checks nothing; use it to see what the engine said while writing a script. |
 
 Every command also accepts `comment` and `expect_error`: a case-insensitive substring the command's error must contain, which turns that error into success.
 

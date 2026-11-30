@@ -67,6 +67,12 @@ func TestPlayErrors(t *testing.T) {
 			`pending_orders is 0, want 2; active_order is "", want "WAIT"; active_days_left is 0, want 3`},
 		{"place mismatch", `{"do":"assert_place","id":1,"population":5}`, "population is 100, want 5"},
 		{"report before run", `{"do":"assert_report","player":10,"contains":"x"}`, "run a turn first"},
+		{"report after a failed run", `{"do":"run"}
+{"do":"character","design":{"name":"scout","armor":1,"skills":{"13":10,"14":10,"15":5}}}
+{"do":"run","expect_error":"already exists"}
+{"do":"assert_report","player":10,"contains":"Turn Report"}`, "run a turn first"},
+		{"report with two sources", `{"do":"run"}
+{"do":"report","player":10,"engine_log":true}`, "exactly one of player or engine_log"},
 		{"bad character", `{"do":"character","design":{"name":"Zed","armor":0,"skills":{}}}`, "armor 0"},
 		{"invalid world", `{"do":"entity","entity":{"id":12,"name":"Lost","kind":"unit","location":77,"unit":{"count":1}}}
 {"do":"run"}`, "world before the run"},
@@ -113,6 +119,7 @@ func TestPlayRunSaveLoad(t *testing.T) {
 {"do":"run","times":2}
 {"do":"assert_meta","turn":2,"lune":3}
 {"do":"assert_report","player":101,"contains":"T'Nyc Turn Report"}
+{"do":"report","player":101,"grep":"T'Nyc Turn Report"}
 {"do":"save","dir":"`+dir+`"}
 `)
 	if err != nil {
@@ -123,6 +130,9 @@ func TestPlayRunSaveLoad(t *testing.T) {
 	}
 	if !strings.Contains(rs[4].Outcome, "Turn 1") {
 		t.Errorf("assert_report after two runs should read the second turn's report, matched %q", rs[4].Outcome)
+	}
+	if len(rs[5].Lines) != 1 || !strings.HasPrefix(rs[5].Lines[0], "T'Nyc Turn Report — Turn 1,") || !strings.HasPrefix(rs[5].Outcome, "1 of ") {
+		t.Errorf("report should print just the matching line of the second turn's report: %+v", rs[5])
 	}
 
 	// Load reads the saved snapshot back, from stdin named "-".
