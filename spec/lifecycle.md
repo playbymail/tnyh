@@ -137,7 +137,7 @@ Executed in strict phase order after the day loop reaches `clock == 28`:
 1. **Phase 1 — Economic / Market Clearing** (`STUBBED` / `[GAP G6.5]`):
    - Currently logs `"market clearing & price updates: not implemented"`.
    - Intended: clear all pending `BUY` bids and `SELL` offers, execute bazaar trades, update market prices and provincial production/consumption based on supply, demand, and provincial economic health.
-2. **Phase 2 — Morale Recovery, Monthly Upkeep, Mercenary Salaries & Provincial Recovery** (`LOCKED`):
+2. **Phase 2 — Morale Recovery, Monthly Upkeep, Mercenary Salaries, Provincial Recovery & Peasant Spending** (`LOCKED`):
    - **Morale Recovery** (first, so unpaid-upkeep penalties stand; iterates `SortedEntityIDs()` ascending):
      - For each living `KindUnit` with `Morale < DefaultMorale (75)`: `Morale = min(DefaultMorale, Morale + MoraleRecovery + MoraleRecoveryPerLevel × StackRoot(e).SkillLevel(Military Leadership))` (tuning in [subroutines.md](subroutines.md#31-combat-tuning-table-locked-names-values-tunable)).
    - **Unit Upkeep Payment** (iterates `SortedEntityIDs()` ascending):
@@ -154,6 +154,8 @@ Executed in strict phase order after the day loop reaches `clock == 28`:
      - When `ContractLunes` reaches `0`: `Loyalty = ClampLoyalty(Loyalty - 30)`; if `Loyalty <= 0`, sets `Lord = 0`, `Loyalty = 0`.
    - **Provincial Economic Recovery** (iterates `SortedEntityIDs()` ascending):
      - For each `KindPlace` with `Place.Damage > 0`: `Place.Damage = max(0, Place.Damage - PlaceDamageRecovery (5))`.
+   - **Peasant Spending** (iterates `SortedEntityIDs()` ascending):
+     - For each `KindPlace` with `PeasantSilver > 0`: `PeasantSilver -= ceil(PeasantSilver × PeasantSpendRate)` (see [subroutines.md](subroutines.md#31-combat-tuning-table-locked-names-values-tunable)).
 3. **Phase 3 — Status, Magic Decay, Healing & Drowning** (`STUBBED` / `[GAP G4.6, G7.2]`):
    - Currently logs `"magic decay, undead decay, healing & drowning: not implemented"`.
    - Intended: spell/binding decay (demon rebellion if expired), undead decay, natural & `Medicine` wound healing, drowning checks (`Swimming`).

@@ -329,6 +329,7 @@ Unused IDs: `7`, `13`, `17`, `22`.
   - `place.Place.Terrain != TerrainOcean`, `place.Place.Population > 0`.
   - If resolved verb is `"TAX"`: `UltimateLord(place.ID) != 0 && UltimateLord(place.ID) == UltimateLord(Actor.ID)` (must rule the place to `TAX`).
 - **Completion Formulas & State Mutations** (`severity = clamp(Severity, 1, 10)`, `healthPct = place.Place.HealthPct() = max(10, 100 - Damage)`):
+  - **Peasant Loot** (both verbs, after the `TAX` rule check and after `PILLAGE`'s `TriggerGarrisons`): `taken = place.Place.PeasantSilver * severity / 10`; `PeasantSilver -= taken`; `Actor.AddSilver(taken)`; not limited by `forceCap`. Logs `"Collected <taken> silver of battle loot from the peasants of <place>"` when `taken > 0`.
   - **`TAX`**:
     - `govLevel = GovernanceSkillLevel(Actor, place.Place.Terrain)` (see [subroutines.md](subroutines.md#81-skill-study--maintenance-costs-locked)).
     - `base = (place.Place.Population * severity * healthPct) / 2000`.

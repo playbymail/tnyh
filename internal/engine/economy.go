@@ -151,6 +151,17 @@ func (r *Runner) runEndOfLunePhase2() {
 		e.Place.Damage = max(0, e.Place.Damage-model.PlaceDamageRecovery)
 		r.reports.LogEngine("End of Lune (Phase 2): %s [%d] economic damage recovered %d%% -> %d%%", e.Name, e.ID, old, e.Place.Damage)
 	}
+
+	// 4. Peasants spend or hide part of their battle loot.
+	for _, id := range r.state.SortedEntityIDs() {
+		e := r.state.Entities[id]
+		if e == nil || e.Kind != model.KindPlace || e.Place == nil || e.Place.PeasantSilver <= 0 {
+			continue
+		}
+		spent := int(math.Ceil(float64(e.Place.PeasantSilver) * CombatTuning.PeasantSpendRate))
+		e.Place.PeasantSilver -= spent
+		r.reports.LogEngine("End of Lune (Phase 2): %s [%d] peasants spent %d silver of battle loot (%d left)", e.Name, e.ID, spent, e.Place.PeasantSilver)
+	}
 }
 
 func (r *Runner) applyUnpaidUpkeepPenalty(e *model.Entity, paid, due, shortfall int) {
@@ -297,6 +308,18 @@ func (r *Runner) startTaxOrPillage(e *model.Entity, order model.Order) (int, boo
 	return model.DaysPerWeek, true
 }
 
+// collectPeasantSilver takes severity × 10% of the peasants' battle loot for TAX / PILLAGE (spec/orders.md #23).
+func (r *Runner) collectPeasantSilver(e, place *model.Entity, severity int) {
+	taken := place.Place.PeasantSilver * severity / 10
+	if taken <= 0 {
+		return
+	}
+	place.Place.PeasantSilver -= taken
+	e.AddSilver(taken)
+	r.reports.LogEntity(e.ID, "Day %d: Collected %d silver of battle loot from the peasants of %s [%d]", r.clock, taken, place.Name, place.ID)
+	r.reports.LogEngine("Day %d: %s [%d] collected %d peasant silver at %s [%d] (%d left)", r.clock, e.Name, e.ID, taken, place.Name, place.ID, place.Place.PeasantSilver)
+}
+
 // completeTaxOrPillage resolves 23 TAX / PILLAGE on completion (spec/orders.md #23).
 func (r *Runner) completeTaxOrPillage(e *model.Entity, order model.Order) {
 	verb := r.resolveVerbForOrder(e, order)
@@ -332,6 +355,7 @@ func (r *Runner) completeTaxOrPillage(e *model.Entity, order model.Order) {
 			return
 		}
 
+		r.collectPeasantSilver(e, place, severity)
 		govLevel := GovernanceSkillLevel(e, place.Place.Terrain)
 		base := (place.Place.Population * severity * healthPct) / 2000
 		revenue := (base * (10 + govLevel)) / 10
@@ -366,6 +390,7 @@ func (r *Runner) completeTaxOrPillage(e *model.Entity, order model.Order) {
 
 	// PILLAGE
 	r.triggerGarrisons(e)
+	r.collectPeasantSilver(e, place, severity)
 
 	combatSkill := max(1, e.SkillLevel(model.SkillMelee)+e.SkillLevel(model.SkillArchery)+e.SkillLevel(model.SkillCavalry))
 	forceCap := max(50, e.Unit.Count*combatSkill*25)

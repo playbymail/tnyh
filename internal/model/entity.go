@@ -22,12 +22,13 @@ type MarketEntry struct {
 
 // PlaceData holds fields specific to Place entities (serialized in map.json).
 type PlaceData struct {
-	Terrain    TerrainID     `json:"terrain"`
-	Population int           `json:"population"`
-	Walls      int           `json:"walls,omitempty"`
-	Damage     int           `json:"damage,omitempty"`
-	Exits      []Exit        `json:"exits,omitempty"`
-	Market     []MarketEntry `json:"market,omitempty"`
+	Terrain       TerrainID     `json:"terrain"`
+	Population    int           `json:"population"`
+	Walls         int           `json:"walls,omitempty"`
+	Damage        int           `json:"damage,omitempty"`
+	PeasantSilver int           `json:"peasant_silver,omitempty"` // battle loot held by local peasants (spec/subroutines.md §3.5)
+	Exits         []Exit        `json:"exits,omitempty"`
+	Market        []MarketEntry `json:"market,omitempty"`
 }
 
 // HealthPct returns the effective economic health percentage (10..100) for a Place.

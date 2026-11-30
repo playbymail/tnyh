@@ -154,6 +154,9 @@ func validateEntityPayload(e *model.Entity) error {
 		if e.Place.Damage < 0 || e.Place.Damage > model.MaxPlaceDamage {
 			return fmt.Errorf("entity %d (%s): place damage %d must be in 0..%d", e.ID, e.Name, e.Place.Damage, model.MaxPlaceDamage)
 		}
+		if e.Place.PeasantSilver < 0 {
+			return fmt.Errorf("entity %d (%s): peasant silver %d must be >= 0", e.ID, e.Name, e.Place.PeasantSilver)
+		}
 	case model.KindUnit:
 		if e.Unit == nil {
 			return fmt.Errorf("entity %d (%s): kind=unit missing unit payload", e.ID, e.Name)

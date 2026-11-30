@@ -213,18 +213,19 @@ func TestTaxAndPillageMechanicsGovernanceAndGarrisons(t *testing.T) {
 	s.Entities[103] = &model.Entity{
 		ID: 103, Name: "Raiders", Kind: model.KindUnit, Location: 3, Lord: 101, Loyalty: 60,
 		Unit: &model.UnitData{
-			Species: model.SpeciesHuman, Count: 5, Armor: 3, Silver: 200, Morale: 75,
+			Species: model.SpeciesHuman, Count: 5, Armor: 9, Silver: 200, Morale: 75,
 			Skills: map[model.SkillID]int{model.SkillMelee: 4},
 		},
 	}
 	// 201: Lord of Hills (in Capital so safely separate); 202: Garrison in Hills.
+	// Raiders and Watch are both Armor 9 so the weekly battle the garrison starts kills nobody and moves no booty.
 	s.Entities[201] = &model.Entity{
 		ID: 201, Name: "Baron", Kind: model.KindUnit, Location: 1,
 		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 1, Armor: 2, Silver: 200, Morale: 75, IsPlayer: true},
 	}
 	s.Entities[202] = &model.Entity{
 		ID: 202, Name: "Hills Watch", Kind: model.KindUnit, Location: 3, Lord: 201, Loyalty: 70, Garrison: true,
-		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 3, Silver: 200, Morale: 75},
+		Unit: &model.UnitData{Species: model.SpeciesHuman, Count: 5, Armor: 9, Silver: 200, Morale: 75},
 	}
 
 	pf, err := orders.ParseOrderFile(101, `
@@ -275,11 +276,11 @@ tax 3 5
 
 	// Raiders explicit TAX 3 5 failed; numeric "23 3 6" -> PILLAGE:
 	//   raw = 1000*6*100/1500 = 400 (<= forceCap 500) -> revenue 400.
-	//   upkeep = (3 + 4*3)*5 = 75 -> silver = 200 + 400 - 75 = 525.
+	//   upkeep = (9 + 4*9)*5 = 225 -> silver = 200 + 400 - 225 = 375.
 	//   Hills damage = 6*4 = 24, then Phase 2 recovery -5 -> 19; popLoss = 1000*6/200 = 30 -> 970.
 	//   Hills Watch (202) garrison flipped Hostile toward 103!
-	if s.Entities[103].Silver() != 525 {
-		t.Fatalf("Raiders expected silver=525, got %d", s.Entities[103].Silver())
+	if s.Entities[103].Silver() != 375 {
+		t.Fatalf("Raiders expected silver=375, got %d", s.Entities[103].Silver())
 	}
 	if s.Entities[3].Place.Damage != 19 || s.Entities[3].Place.Population != 970 {
 		t.Fatalf("Hills pillage state wrong: dmg=%d pop=%d", s.Entities[3].Place.Damage, s.Entities[3].Place.Population)

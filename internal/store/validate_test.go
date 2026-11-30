@@ -90,6 +90,13 @@ func TestValidateState_Invariants(t *testing.T) {
 		t.Fatalf("expected place damage error, got %v", err)
 	}
 
+	// Negative Place.PeasantSilver
+	s5b := validBaseState()
+	s5b.Entities[1].Place.PeasantSilver = -1
+	if err := ValidateState(s5b); err == nil || !strings.Contains(err.Error(), "peasant silver") {
+		t.Fatalf("expected peasant silver error, got %v", err)
+	}
+
 	// Negative Unit.MercenarySalary
 	s6 := validBaseState()
 	s6.Entities[100].Unit.MercenarySalary = -10

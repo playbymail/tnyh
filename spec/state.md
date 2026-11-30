@@ -72,6 +72,7 @@ Every game object (`Place`, `Unit`, `Vehicle`, `Thing`, `Event`) is an `Entity`.
 | `Population` | `population` | `int` | `>= 0` | `LOCKED` | Measured in families; reduced by `RECRUIT`, `TERRORIZE`, `TAX`, `PILLAGE` |
 | `Walls` | `walls` | `int` | `>= 0` | `LOCKED` | Defender armor bonus inside place (mostly cities) |
 | `Damage` | `damage` | `int` | `0..90` (default `0`) | `LOCKED` | Economic devastation `%` from over-`TAX`/`PILLAGE`; effective health = `100 - Damage`; recovers by `5` at End-of-Lune Phase 2 |
+| `PeasantSilver` | `peasant_silver` | `int` | `>= 0` (default `0`) | `LOCKED` | Battle loot held by local peasants (see [subroutines.md](subroutines.md#35-booty-locked)); collected by `TAX`/`PILLAGE`, spent at End-of-Lune Phase 2; not shown in reports |
 | `Exits` | `exits` | `[]Exit` | unique `Direction > 0` | `LOCKED` | Directed graph edges to other `Place`s |
 | `Market` | `market` | `[]MarketEntry` | list | `LOCKED` (schema) / `GAP` (clearing) | Commodities produced/consumed |
 
@@ -190,7 +191,7 @@ Enforced on load and before save by `store.ValidateState(state)`:
    - If `Meta.CapitalID != 0`, it must reference an existing `KindPlace` entity.
 3. **Unique Names**: Every `Entity.Name` is non-empty after trimming and unique case-insensitively across all entities (including Places).
 4. **Payload Integrity**:
-   - `KindPlace` -> `Place != nil`; `0 <= Place.Damage <= MaxPlaceDamage (90)`; all exits have `Direction > 0`, unique per Place, and valid `KindPlace` `DestID`.
+   - `KindPlace` -> `Place != nil`; `0 <= Place.Damage <= MaxPlaceDamage (90)`; `Place.PeasantSilver >= 0`; all exits have `Direction > 0`, unique per Place, and valid `KindPlace` `DestID`.
    - `KindUnit` -> `Unit != nil`; `Count >= 1` if `!Dead`; `Armor >= 1`; `MercenarySalary >= 0`; `ContractLunes >= 0`.
    - `KindVehicle` -> `Vehicle != nil`; `TravelDays > 0`.
    - `KindThing` -> `Thing != nil`; `Thing.Count >= 0`.

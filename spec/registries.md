@@ -182,7 +182,6 @@ All remaining design decisions required before converting `STUBBED`/`GAP` items 
 | `G3.7` | `ARMOR` on `Place.Walls` (cost/timing once Place treasury exists) | [orders.md](orders.md#27-armor) |
 | `G3.8` | `TELL` protocol & Heroic Adventure interaction | [orders.md](orders.md#28-tell) |
 | `G4.2` | Duels & assassination (isolating target from stack) | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
-| `G4.4` | Booty split between victor and local peasants | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty) |
 | `G4.5` | Capture probability, multi-attack lethality, weekly escape, `EXECUTE` | [subroutines.md](subroutines.md#3-encounters-combat-capture--booty), [orders.md](orders.md#24-execute) |
 | `G4.6` | Wound tracking, natural/`Medicine` healing, drowning checks | [state.md](state.md#unitdata-kind--unit), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28) |
 | `G6.5` | Bazaar market clearing, order books, price drift & pioneering | [state.md](state.md#placedata-kind--place-stored-in-mapjson), [lifecycle.md](lifecycle.md#44-end-of-lune-pipeline--day-28), [orders.md](orders.md#10-buy--11-sell) |

@@ -102,6 +102,10 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
 | `RoutMoralePenalty` | `10` | Extra morale lost by each surviving unit of a routed side |
 | `MoraleRecovery` | `10` | End-of-Lune morale regained by units below `DefaultMorale` |
 | `MoraleRecoveryPerLevel` | `2` | Extra recovery per Military Leadership level of the unit's stack top |
+| `BootyShare[t]` | see table below | Victor's share of the loser's dropped silver in terrain `t` |
+| `DefaultBootyShare` | `0.5` | Share for terrains missing from `BootyShare` |
+| `BootyLoyaltyFloor` | `0.5` | Loyalty factor when the victor's followers have loyalty `0` |
+| `PeasantSpendRate` | `0.25` | Fraction of `PeasantSilver` spent or hidden each End of Lune (rounded up) |
 
 | Terrain | Melee | Archery | Cavalry |
 |---|---:|---:|---:|
@@ -112,6 +116,14 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
 | River | `1.0` | `1.0` | `0.75` |
 | City, Castle, Tower | `1.0` | `1.0` | `0.5` |
 | Ocean | `1.0` | `1.0` | `0` |
+
+| Terrain | `BootyShare` |
+|---|---:|
+| Steppe, Desert | `0.7` |
+| River | `0.6` |
+| Forest, Swamp, Hills, Mountains | `0.5` |
+| City, Castle, Tower | `0.4` |
+| Ocean | `0.6` |
 
 ### 3.2 `ResolveCombat(mover, blocker, dest, arrival) -> entered` (`LOCKED`)
 
@@ -127,9 +139,9 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
   2. Apply `attHits` to the defender, then `defHits` to the attacker: each living unit in side order receives `share = hits × Count(u) / sideCount`, loses `min(Count, floor(share × KC(u) + rng))` figures.
   3. A unit reaching `Count == 0` dies (§3.4).
   4. Each side's living units lose `round(MoraleLossPerLoss × killedThisRound / start)` morale.
-  5. Rout check (§3.5) for both sides; the battle ends after this round if either routs.
+  5. Rout check (§3.3) for both sides; the battle ends after this round if either routs.
 - **Pursuit**: if exactly one side routed, the other deals `rollHits(S_winner) × PursuitHitMult × max(0, 1 − PursuitReductionPerLevel × loser.leadership)` hits to it (step 2 allocation), then every surviving unit of the routed side loses `RoutMoralePenalty` morale.
-- **Outcome**: `entered = !mover.Dead && !att.routed && (def has no living figures || def.routed || att.lost/att.start < def.lost/def.start)`. A side with `start == 0` has loss fraction `1`. The defender never moves; a blocked mover stays in its origin. With `arrival == false` (weekly check) nobody moves and `entered` means the attacker won.
+- **Outcome**: `entered = !mover.Dead && !att.routed && (def has no living figures || def.routed || att.lost/att.start < def.lost/def.start)`. A side with `start == 0` has loss fraction `1`. The defender never moves; a blocked mover stays in its origin. With `arrival == false` (weekly check) nobody moves and `entered` means the attacker won. After the outcome, booty is distributed (§3.5) with the attacker as winner iff `entered`.
 - **Reports**: battle header (day, place, terrain, opponent, figure counts) to `mover` and `blocker`; per-unit `"Fought at <place> as <attacker|defender>: count <n>, morale <m>"` or `"Killed in battle at <place>"`; outcome line (arrival: `entered` / `entry blocked`; weekly: `attacker won` / `defender held`; both sides' losses, `routed` flags) to `mover`, `blocker`, and `engine.log`; per-round numbers to `engine.log`.
 
 ### 3.3 Morale & Rout (`LOCKED`)
@@ -141,13 +153,26 @@ All numbers below live in one struct, `engine.CombatTuning` (`internal/engine/co
 
 - `Count = 0`, `Dead = true`, `StackParent = 0`. Applies to player characters too.
 - Its stack children (`StackChildren`) are spliced: `KindThing` children drop loose (`StackParent = 0`); other children move up to the dead unit's former `StackParent` (or `0`).
-- Its silver is lost until booty `[GAP G4.4]` is defined. Followers are released in End-of-Lune Phase 3b.
+- Its silver is dropped as booty (§3.5). Followers are released in End-of-Lune Phase 3b.
 
-### 3.5 Deferred Combat Rules
+### 3.5 Booty (`LOCKED`)
+
+Run once per battle after the outcome, with `winner` and `loser` sides:
+- **Dropped silver**: for every unit `u` on a side, `killed = startCount(u) − Count(u)` (pursuit losses included); `dropped(u) = floor(Silver(u) × killed / startCount(u))` is removed from `u`. `own` = total dropped by the winner's units; `loot` = total dropped by the loser's units. Only the loser's units log `"Lost <n> silver on the field at <place>"`.
+- **Recipient**: the winner's root if it survived, else its first surviving unit in `StackSubtree` pre-order, else none.
+- **Split** (when a recipient exists):
+  - `avgLoyalty` = figure-weighted `Loyalty` of the winner's surviving units; `IsPlayer` units and an unsworn root (`Lord == 0`) count as `100`.
+  - `share = BootyShare[terrain] × (BootyLoyaltyFloor + (1 − BootyLoyaltyFloor) × avgLoyalty / 100)`.
+  - `looted = floor(loot × share)`; the recipient gains `own + looted` and logs `"Booty at <place>: collected <n> silver (<own> recovered, <looted> looted)"`.
+  - `toPeasants = loot − looted`.
+- **No recipient**: `toPeasants = own + loot`.
+- **Peasants**: `dest.Place.PeasantSilver += toPeasants`, except at `Ocean`, where it is lost at sea.
+- `engine.log` records the split.
+
+### 3.6 Deferred Combat Rules
 
 - **Duels & Assassination** `[GAP G4.2]`: Martial or magical duels attempt to isolate a target unit from its stack.
 - **Capture & Prisoners** `[GAP G4.5]`: `USE`ing a combat skill against an individual may capture them (`CaptiveOf`); doing so >1 time in a turn risks killing them. Prisoners attempt escape weekly.
-- **Booty** `[GAP G4.4]`: Victor automatically takes a share of defeated opponent's wealth (scaling with terrain and followers' loyalty); remainder goes to local peasants (later extractable via `TAX`/`PILLAGE`).
 - **Wounds** `[GAP G4.6]`: army combat kills figures and never adds `Wounds`.
 
 ---

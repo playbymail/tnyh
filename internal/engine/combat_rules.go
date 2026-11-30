@@ -34,6 +34,12 @@ type CombatRules struct {
 
 	MoraleRecovery         int // End-of-Lune morale regained by units below DefaultMorale
 	MoraleRecoveryPerLevel int // extra End-of-Lune recovery per Military Leadership level of the stack top
+
+	// Booty (G4.4).
+	BootyShare        map[model.TerrainID]float64 // victor's share of the loser's dropped silver per terrain (lookup only)
+	DefaultBootyShare float64                     // terrains missing from BootyShare
+	BootyLoyaltyFloor float64                     // loyalty factor when the victor's followers have loyalty 0
+	PeasantSpendRate  float64                     // fraction of PeasantSilver spent or hidden each End of Lune
 }
 
 var CombatTuning = CombatRules{
@@ -78,4 +84,21 @@ var CombatTuning = CombatRules{
 
 	MoraleRecovery:         10,
 	MoraleRecoveryPerLevel: 2,
+
+	BootyShare: map[model.TerrainID]float64{
+		model.TerrainSteppe:    0.7,
+		model.TerrainDesert:    0.7,
+		model.TerrainRiver:     0.6,
+		model.TerrainForest:    0.5,
+		model.TerrainSwamp:     0.5,
+		model.TerrainHills:     0.5,
+		model.TerrainMountains: 0.5,
+		model.TerrainCity:      0.4,
+		model.TerrainCastle:    0.4,
+		model.TerrainTower:     0.4,
+		model.TerrainOcean:     0.6,
+	},
+	DefaultBootyShare: 0.5,
+	BootyLoyaltyFloor: 0.5,
+	PeasantSpendRate:  0.25,
 }

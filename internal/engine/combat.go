@@ -23,8 +23,9 @@ func newThrottleKey(a, b, place model.EntityID) throttleKey {
 type combatSide struct {
 	label      string
 	root       *model.Entity
-	units      []*model.Entity // living KindUnit members in StackSubtree pre-order
-	start      int             // figures at the start of the battle
+	units      []*model.Entity        // living KindUnit members in StackSubtree pre-order
+	startCount map[model.EntityID]int // each unit's Count at the start of the battle
+	start      int                    // figures at the start of the battle
 	lost       int
 	walls      int // added to every unit's armor (defender in a walled place)
 	tactics    int
@@ -33,13 +34,14 @@ type combatSide struct {
 }
 
 func (r *Runner) newCombatSide(label string, root *model.Entity, naval bool, walls int) *combatSide {
-	s := &combatSide{label: label, root: root, walls: walls}
+	s := &combatSide{label: label, root: root, walls: walls, startCount: make(map[model.EntityID]int)}
 	for _, id := range r.state.StackSubtree(root.ID) {
 		m := r.state.Entities[id]
 		if m == nil || m.Kind != model.KindUnit || m.Unit == nil || m.IsDead() || m.Unit.Count <= 0 {
 			continue
 		}
 		s.units = append(s.units, m)
+		s.startCount[m.ID] = m.Unit.Count
 		s.start += m.Unit.Count
 	}
 	if naval {
@@ -291,6 +293,11 @@ func (r *Runner) resolveCombat(mover, blocker, dest *model.Entity, arrival bool)
 	r.reports.LogEntity(mover.ID, summary, args...)
 	r.reports.LogEntity(blocker.ID, summary, args...)
 	r.reports.LogEngine(summary, args...)
+	if entered {
+		r.distributeBooty(att, def, dest)
+	} else {
+		r.distributeBooty(def, att, dest)
+	}
 	return entered
 }
 
@@ -324,4 +331,95 @@ func (r *Runner) runMoraleRecovery() {
 		e.Unit.Morale = min(model.DefaultMorale, e.Unit.Morale+gain)
 		r.reports.LogEntity(e.ID, "End of Lune: Morale recovered to %d", e.Unit.Morale)
 	}
+}
+
+// distributeBooty pays out the silver dropped by killed figures: the winner recovers its own in full,
+// takes a terrain- and loyalty-scaled share of the loser's, and the peasants keep the rest (spec/subroutines.md §3.5).
+func (r *Runner) distributeBooty(winner, loser *combatSide, dest *model.Entity) {
+	rules := &CombatTuning
+	terrain := dest.Place.Terrain
+	own := r.dropSilver(winner, dest, false)
+	loot := r.dropSilver(loser, dest, true)
+	if own+loot == 0 {
+		return
+	}
+
+	looted, toPeasants := 0, own+loot
+	if recipient := winner.bootyRecipient(); recipient != nil {
+		share, ok := rules.BootyShare[terrain]
+		if !ok {
+			share = rules.DefaultBootyShare
+		}
+		share *= rules.BootyLoyaltyFloor + (1-rules.BootyLoyaltyFloor)*winner.averageLoyalty()/100
+		looted = int(math.Floor(float64(loot) * share))
+		toPeasants = loot - looted
+		recipient.AddSilver(own + looted)
+		r.reports.LogEntity(recipient.ID, "Day %d: Booty at %s [%d]: collected %d silver (%d recovered, %d looted)",
+			r.clock, dest.Name, dest.ID, own+looted, own, looted)
+	}
+
+	where := "peasants"
+	if terrain == model.TerrainOcean {
+		where = "lost at sea"
+	} else {
+		dest.Place.PeasantSilver += toPeasants
+	}
+	r.reports.LogEngine("Day %d: Booty at %s [%d]: dropped %d (%s side) + %d (%s side), victor looted %d, %s %d",
+		r.clock, dest.Name, dest.ID, own, winner.label, loot, loser.label, looted, where, toPeasants)
+}
+
+// dropSilver removes from each unit the fraction of its silver carried by its killed figures and returns the total.
+func (r *Runner) dropSilver(s *combatSide, dest *model.Entity, report bool) int {
+	total := 0
+	for _, u := range s.units {
+		start := s.startCount[u.ID]
+		killed := start - u.Unit.Count
+		if killed <= 0 || start <= 0 {
+			continue
+		}
+		dropped := u.Silver() * killed / start
+		if dropped <= 0 {
+			continue
+		}
+		u.AddSilver(-dropped)
+		total += dropped
+		if report {
+			r.reports.LogEntity(u.ID, "Day %d: Lost %d silver on the field at %s [%d]", r.clock, dropped, dest.Name, dest.ID)
+		}
+	}
+	return total
+}
+
+// bootyRecipient is the side's root, or its first surviving unit in stack order if the root died.
+func (s *combatSide) bootyRecipient() *model.Entity {
+	if !s.root.IsDead() && s.root.Kind == model.KindUnit {
+		return s.root
+	}
+	for _, u := range s.units {
+		if !u.IsDead() {
+			return u
+		}
+	}
+	return nil
+}
+
+// averageLoyalty is the figure-weighted loyalty of the side's surviving units; player characters
+// and an unsworn root count as 100.
+func (s *combatSide) averageLoyalty() float64 {
+	sum, n := 0, 0
+	for _, u := range s.units {
+		if u.IsDead() {
+			continue
+		}
+		loyalty := u.Loyalty
+		if u.IsPlayer() || (u.ID == s.root.ID && u.Lord == 0) {
+			loyalty = 100
+		}
+		sum += u.Unit.Count * loyalty
+		n += u.Unit.Count
+	}
+	if n == 0 {
+		return 0
+	}
+	return float64(sum) / float64(n)
 }
